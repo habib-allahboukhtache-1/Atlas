@@ -244,12 +244,12 @@ D5 does not match (`dogs` ≠ `dog`, no stemming).
 
 (— = the document does not match the query under Boolean AND semantics.)
 
-Tolerances used by `tests/test_reference_math.py`: **±0.000005** on final scores
+Tolerances used by `tests/test_reference_math.py`: **±0.000001** on final scores
 (values above are rounded to 6 decimal places).
 
 ## 8. Sanity Observations (for learning)
 
 1. **Why D3 beats D1/D2 on "cat":** D3 contains `cat` twice. Sublinear TF (1 + ln 2 ≈ 1.693) rewards repetition without letting raw frequency run away — compare raw tf = 2 vs sublinear 1.693.
 2. **BM25 vs TF-IDF magnitudes:** BM25 idf uses `(N−df+0.5)/(df+0.5)+1`, which is much gentler than TF-IDF's `ln(1+N/df)` — note idf(cat) = 0.539 under BM25 vs 0.981 under TF-IDF.
-3. **Length normalization visible:** D3's document is longer (4 vs 3), so its BM25 saturation term S is smaller (0.926 vs 1.056 for a single occurrence) — but its doubled `cat` frequency (S = 1.352) more than compensates.
-4. **`cats` ≠ `cat`:** D5 is *not* retrieved for "cat" because the reference analyzer does not stem. This is intentional and will be revisited in Phase 2 (stemmer interface).
+3. **Length normalization visible:** D3's document is longer (4 vs 3), so a single occurrence in it saturates lower (S = 0.926 vs 1.056 for a 3-token document) — but its doubled `cat` frequency (S = 1.352 at |d| = 4) more than compensates, which is why D3 wins Q1.
+4. **`cats` ≠ `cat` and `dogs` ≠ `dog`:** D5 is *not* retrieved for "cat" and does not satisfy Q2's `dog` term, because the reference analyzer does not stem. This is intentional and will be revisited in Phase 2 (stemmer interface).
