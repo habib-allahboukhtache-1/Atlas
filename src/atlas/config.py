@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field, positive
+from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -81,3 +81,17 @@ class AtlasSettings(BaseSettings):
 def load_settings(**overrides: Any) -> AtlasSettings:
     """Build settings from environment / .env, with optional test overrides."""
     return AtlasSettings(**overrides)
+
+
+def isolated_settings() -> AtlasSettings:
+    """Settings with pure defaults: ignores environment and .env file.
+
+    Explicit init kwargs take precedence over every env source in
+    pydantic-settings, so tests never depend on the developer's shell.
+    """
+    return AtlasSettings(
+        bm25=BM25Config(),
+        ranking=RankingWeights(),
+        storage=StorageConfig(),
+        evaluation=EvalConfig(),
+    )
