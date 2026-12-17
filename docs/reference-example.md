@@ -54,7 +54,7 @@ Document frequency (df) = number of documents containing the term at least once.
 | cat | 3 | (D1, 1, [0]), (D2, 1, [2]), (D3, 2, [0, 2]) |
 | cats | 1 | (D5, 1, [0]) |
 | chased | 1 | (D2, 1, [1]) |
-| dog | 2 | (D2, 1, [0]), (D3, 1, [2]) |
+| dog | 1 | (D2, 1, [0]) |
 | dogs | 1 | (D5, 1, [2]) |
 | friends | 1 | (D5, 1, [3]) |
 | mat | 1 | (D1, 1, [2]) |
@@ -64,15 +64,18 @@ Document frequency (df) = number of documents containing the term at least once.
 | tree | 1 | (D4, 1, [2]) |
 
 Note: `cat` ≠ `cats` (no stemming, no singularization). `cat` has tf = 2 in D3 only.
+`dog` appears in D2 only; D5 has `dogs` which is a different term.
 
 ## 4. Queries
 
 - **Q1** = `cat` (single term)
 - **Q2** = `cat dog` (two terms, Boolean AND semantics for evaluation purposes)
 
-Matching documents:
+Matching documents (Boolean AND semantics: a document only scores if it contains
+**every** query term):
 - Q1 matches D1, D2, D3.
-- Q2 matches D2, D3.
+- Q2 matches **D2 only** — D3 contains `cat` twice but never `dog`, and D5's `dogs` ≠ `dog`.
+  (This is deliberate: it exercises AND semantics. Phase 4's phrase/boolean evaluators must agree.)
 
 ---
 
@@ -86,17 +89,16 @@ Matching documents:
 | Term | df | Arithmetic | idf |
 | --- | --- | --- | --- |
 | cat | 3 | ln(1 + 5/3) = ln(8/3) = ln(2.666667) | **0.980829** |
-| dog | 2 | ln(1 + 5/2) = ln(3.5) | **1.252763** |
+| dog | 1 | ln(1 + 5/1) = ln(6) | **1.791759** |
 
 ### 5.2 Term frequency values
 
-| Doc | Term | Raw f | Arithmetic | tf |
-| --- | --- | --- | --- | --- |
-| D1 | cat | 1 | 1 + ln(1) = 1 + 0 | 1.0 |
-| D2 | cat | 1 | 1 + ln(1) | 1.0 |
-| D2 | dog | 1 | 1 + ln(1) | 1.0 |
-| D3 | cat | 2 | 1 + ln(2) = 1 + 0.693147 | **1.693147** |
-| D3 | dog | 1 | 1 + ln(1) | 1.0 |
+| Doc | Raw f | Arithmetic | tf |
+| --- | --- | --- | --- |
+| D1 | cat 1 | 1 + ln(1) = 1 + 0 | 1.0 |
+| D2 | cat 1 | 1 + ln(1) | 1.0 |
+| D2 | dog 1 | 1 + ln(1) | 1.0 |
+| D3 | cat 2 | 1 + ln(2) = 1 + 0.693147 | **1.693147** |
 
 ### 5.3 Final TF-IDF scores (sum over query terms; absent terms contribute 0)
 
@@ -110,14 +112,13 @@ Matching documents:
 
 Ranking Q1: **D3 (1.660688) > D1 = D2 (0.980829)**
 
-**Q2 = "cat dog"**
+**Q2 = "cat dog"** (AND semantics: only D2 contains both terms, so only D2 scores)
 
 | Doc | Arithmetic | Score |
 | --- | --- | --- |
-| D2 | 0.980829 + 1.252763 | **2.233592** |
-| D3 | 1.660688 + 1.252763 | **2.913451** |
+| D2 | 0.980829 + 1.791759 | **2.772589** |
 
-Ranking Q2: **D3 (2.913451) > D2 (2.233592)**
+Ranking Q2: **D2 (2.772589)** — D3 does not match (no `dog`), D5 does not match (`dogs` ≠ `dog`).
 
 ---
 
@@ -142,14 +143,14 @@ idf = ln((5 − 3 + 0.5) / (3 + 0.5) + 1)
     = 0.538997
 ```
 
-**dog** (df = 2):
+**dog** (df = 1):
 
 ```
-idf = ln((5 − 2 + 0.5) / (2 + 0.5) + 1)
-    = ln(3.5 / 2.5 + 1)
-    = ln(1.4 + 1)
-    = ln(2.4)
-    = 0.875469
+idf = ln((5 − 1 + 0.5) / (1 + 0.5) + 1)
+    = ln(4.5 / 1.5 + 1)
+    = ln(3 + 1)
+    = ln(4)
+    = 1.386294
 ```
 
 ### 6.2 Length normalization B(d)
@@ -201,6 +202,9 @@ S = 2 × 2.5 / (2 + 1.5 × 1.132353)
   = 1.351889
 ```
 
+(The f=1, |d|=4 case — S = 0.926431 — is not needed by either query, but is
+pinned by the tests as an extra saturation check.)
+
 ### 6.4 Final BM25 scores
 
 **Q1 = "cat"**
@@ -213,25 +217,18 @@ S = 2 × 2.5 / (2 + 1.5 × 1.132353)
 
 Ranking Q1: **D3 (0.728663) > D1 = D2 (0.569127)**
 
-**Q2 = "cat dog"**
+**Q2 = "cat dog"** (AND semantics: D2 is the only matching document)
 
 **D2** (cat f=1,|d|=3; dog f=1,|d|=3):
 
 ```
-score = 0.538997 × 1.055901  +  0.875469 × 1.055901
-      = 0.569127              +  0.924408
-      = 1.493535
+score = 0.538997 × 1.055901  +  1.386294 × 1.055901
+      = 0.569127              +  1.463789
+      = 2.032916
 ```
 
-**D3** (cat f=2,|d|=4; dog f=1,|d|=4):
-
-```
-score = 0.538997 × 1.351889  +  0.875469 × 0.926431
-      = 0.728663              +  0.811061
-      = 1.539724
-```
-
-Ranking Q2: **D3 (1.539724) > D2 (1.493535)**
+Ranking Q2: **D2 (2.032916)** — D3 does not match (it has `cat` twice but never `dog`);
+D5 does not match (`dogs` ≠ `dog`, no stemming).
 
 ---
 
@@ -240,10 +237,12 @@ Ranking Q2: **D3 (1.539724) > D2 (1.493535)**
 | Doc | TF-IDF Q1 | TF-IDF Q2 | BM25 Q1 | BM25 Q2 |
 | --- | --- | --- | --- | --- |
 | D1 | 0.980829 | — | 0.569127 | — |
-| D2 | 0.980829 | 2.233592 | 0.569127 | 1.493535 |
-| D3 | 1.660688 | 2.913451 | 0.728663 | 1.539724 |
+| D2 | 0.980829 | 2.772589 | 0.569127 | 2.032916 |
+| D3 | 1.660688 | — | 0.728663 | — |
 | D4 | — | — | — | — |
 | D5 | — | — | — | — |
+
+(— = the document does not match the query under Boolean AND semantics.)
 
 Tolerances used by `tests/test_reference_math.py`: **±0.000005** on final scores
 (values above are rounded to 6 decimal places).

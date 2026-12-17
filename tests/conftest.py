@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import pytest
 
-from atlas.config import AtlasSettings
+from atlas.config import AtlasSettings, isolated_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 @dataclass(frozen=True)
@@ -43,7 +46,7 @@ def reference_corpus() -> ReferenceCorpus:
             "cat": 3,
             "cats": 1,
             "chased": 1,
-            "dog": 2,
+            "dog": 1,
             "dogs": 1,
             "friends": 1,
             "mat": 1,
@@ -58,7 +61,4 @@ def reference_corpus() -> ReferenceCorpus:
 @pytest.fixture
 def settings() -> Iterator[AtlasSettings]:
     """A default settings object, isolated from the developer environment."""
-    s = AtlasSettings(
-        _env_file=None,
-    )
-    yield s
+    yield isolated_settings()
