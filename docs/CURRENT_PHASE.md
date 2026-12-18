@@ -83,7 +83,7 @@ exactly to the final score; and one clean retrieval interface
       dynamic pruning top-K with a test proving identical top-K results to
       exhaustive scoring; otherwise it stays parked. Condition met
       (chunks 1-4 committed and green), so it was implemented.
-- [ ] **Gate docs**: `docs/how-it-works/phase-4-retrieval-and-ranking.md`
+- [x] **Gate docs**: `docs/how-it-works/phase-4-retrieval-and-ranking.md`
       (plain language + 3 questions), CHANGELOG entry, exit-gate evidence
       with real command output, CI green, propose tag `phase-4`.
 
@@ -218,23 +218,57 @@ exactly to the final score; and one clean retrieval interface
 
 ## Exit Gate
 
-- [ ] Parser: precedence, nesting, malformed queries with clear errors,
+- [x] Parser: precedence, nesting, malformed queries with clear errors,
       round-trip printing all tested; reference Q2 (`cat dog`) parses to
-      AND semantics.
-- [ ] Boolean evaluator: reference phrase cases pass (stop-word gaps with
+      AND semantics. (`tests/test_query_parser.py`, 59 tests, chunk 1.)
+- [x] Boolean evaluator: reference phrase cases pass (stop-word gaps with
       the standard analyzer); skip-pointer AND == naive intersection over
       seeded corpora; skip usage proven (counters), not assumed.
-- [ ] TF-IDF matches `docs/reference-example.md` § 5 to ±0.000001; cosine
-      option documented (`docs/algorithms/tfidf.md`) and tested.
-- [ ] BM25 matches § 6 to ±0.000001 with configurable k1/b; BM25F
-      documented (`docs/algorithms/bm25.md`), reduces to BM25 when only
-      body is weighted, cross-checked against an independent naive
-      implementation (no external libraries anywhere).
-- [ ] Signals: each of title/phrase/url/freshness tested in isolation and
+      (`tests/test_retrieval_boolean.py`, 26 tests, chunk 2.)
+- [x] TF-IDF matches `docs/reference-example.md` § 5 to ±0.000001; cosine
+      option documented (`docs/algorithms/tfidf.md`) and tested. (Chunk 3:
+      Q1 0.980829/0.980829/1.660688, Q2 2.772589; cosine 0.360979/
+      0.604879 pinned; ADR 010 correction note appended.)
+- [x] BM25 matches § 6 to ±0.000001 with configurable k1/b; BM25F
+      documented (`docs/algorithms/bm25.md`), cross-checked against an
+      independent naive implementation (no external libraries anywhere).
+      Reduction property as *corrected* in the ADR 010 note: uniform
+      weights == plain BM25 on any corpus; body-only weights == plain
+      BM25 on body-qualified terms (the original "any corpus" wording was
+      false and is corrected, not silently tested around).
+- [x] Signals: each of title/phrase/url/freshness tested in isolation and
       through the engine; weights live in the typed config.
-- [ ] Explain: every result's breakdown sums exactly to its final score
-      (tested); top-K via heap with deterministic tie-break tested.
-- [ ] `search()` interface: all four methods, k, params, explanations —
-      end-to-end tested; deterministic across runs.
-- [ ] All tests pass; `ruff` and `mypy --strict` clean; CI green on the
+      (`tests/test_ranking_signals.py` + engine end-to-end deltas exact
+      to 1e-12, chunk 4.)
+- [x] Explain: every result's breakdown sums exactly to its final score
+      (tested, `fsum(components) == score` for every method); top-K via
+      heap with deterministic UUID tie-break tested (heap == full sort).
+- [x] `search()` interface: all four methods, k, config, explanations —
+      end-to-end tested; deterministic across runs (UUID tie-break,
+      same-process repeat identical).
+- [x] All tests pass; `ruff` and `mypy --strict` clean; CI green on the
       final push; evidence recorded here.
+
+### Gate verification evidence (real command output, 2026-12-18)
+
+```text
+> .\.venv\Scripts\ruff.exe format --check src tests
+96 files already formatted
+> .\.venv\Scripts\ruff.exe check src tests
+All checks passed!
+> .\.venv\Scripts\mypy.exe
+Success: no issues found in 96 source files
+> .\.venv\Scripts\python.exe -m pytest -q
+600 passed, 4 skipped in 15.55s
+```
+
+(The 4 skips are the PostgreSQL integration tests, which require
+`$env:ATLAS_INTEGRATION_DATABASE_URL` + the `atlas-postgres` container.)
+
+CI on the final code push (`e975cb6`, WAND stretch): **success**
+(run 50363918598, 58s; `gh run watch --exit-status` clean).
+
+Stretch condition: chunks 1-4 committed, pushed and green before WAND
+was started; WAND itself is covered by 38 exhaustive-identity tests.
+
+Tag proposal: `phase-4` at the gate commit (created only after approval).

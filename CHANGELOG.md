@@ -2,6 +2,46 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] — Phase 4: Lexical Retrieval and Ranking
+
+### Added
+- Query language (`src/atlas/query/`): from-scratch lexer +
+  recursive-descent parser (no external parser lib) for AND/OR/NOT
+  (uppercase keywords), implicit AND, parentheses, `field:term`,
+  `"exact phrases"` with `~slop`; frozen hashable AST with canonical
+  round-trip formatting; malformed queries report named problems with
+  source positions (ADR 011 § 5).
+- Postings cursors + Boolean evaluator (`src/atlas/retrieval/`):
+  skip-pointer intersection over ownership-filtered merge cursors
+  (skips proven used by decode counters), OR/NOT over the live set,
+  phrase/slop matching with the ADR 010 § 4 order-preserving gap
+  deviation cost; stop-word gaps handled via pre-filter positions.
+- Ranking (`src/atlas/ranking/`): TF-IDF (ADR 004 sum default, exact
+  cosine option over (term, field) vectors), BM25 (ADR 004 verbatim,
+  configurable k1/b, field-local df/dl/avgdl, global N, +1 IDF floor),
+  BM25F-style field-weighted BM25 with typed `FieldWeights`; every
+  score is `math.fsum` of per-(term, field) contributions
+  (`docs/algorithms/tfidf.md`, `docs/algorithms/bm25.md`).
+- Retrieval surface (`src/atlas/retrieval/engine.py`):
+  `search(index, query, method, *, k, config, analyzer, timestamps,
+  now, explain)` for `boolean|tfidf|bm25|bm25f`; doc-UUID-ordered
+  boolean results; (score desc, doc UUID asc) ranking with heap top-K;
+  named configurable signals (title match, phrase bonus, URL match,
+  freshness) in a validated typed `RankingConfig`; explanations whose
+  components sum *exactly* to the score (ADR 011).
+- Stretch: WAND dynamic pruning (`src/atlas/retrieval/wand.py`) for
+  conjunctive BM25 — exact upper-bound pivot pruning over the skip
+  cursors, proven identical to exhaustive scoring (docs, order,
+  bit-identical scores) by tests.
+- `docs/adr/010` (scoring formulations) + `docs/adr/011` (retrieval
+  interface, signals, determinism rules), with correction notes for the
+  ADR 010 cosine example / BM25F property wording and the ADR 011 § 4
+  heap-direction fix; `docs/how-it-works/phase-4-retrieval-and-ranking.md`.
+- Tests: +206 over Phase 3 (600 unit total + 4 PostgreSQL integration),
+  including reference § 5/§ 6 scores to ±0.000001, independent naive
+  cross-checks written from `docs/algorithms/*.md` (no external search
+  or ranking library anywhere), and seeded-corpus gate properties.
+
 ## [Unreleased] — Phase 3: The Index Core
 
 ### Added
