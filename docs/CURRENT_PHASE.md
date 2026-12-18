@@ -59,19 +59,19 @@ on a small committed fixture benchmark; and an `atlas eval run` /
 
 ## Tasks (tests first for every item; small chunks, each committed+pushed)
 
-- [ ] **Chunk 0 — phase docs**: this file, ADR 012, `SOURCES.md`
+- [x] **Chunk 0 — phase docs**: this file, ADR 012, `SOURCES.md`
       (SciFact license + URL + checksum, NFCorpus status).
-- [ ] **Chunk 1 — benchmark data format** (`src/atlas/evaluation/data.py`,
+- [x] **Chunk 1 — benchmark data format** (`src/atlas/evaluation/data.py`,
       `docs/evaluation.md`): typed JSONL records (queries, graded qrels,
       runs) with strict validation and clear errors; round-trip
       write/read; the format spec with the train/dev policy.
-- [ ] **Chunk 2 — metrics** (`src/atlas/evaluation/metrics.py`,
+- [x] **Chunk 2 — metrics** (`src/atlas/evaluation/metrics.py`,
       `docs/algorithms/metrics.md`): P@K, R@K, MRR, MAP, NDCG@K from
       scratch; tiny hand-computed examples with the arithmetic shown in
       test comments; edge cases (no-relevant queries, K > results, ties,
       duplicates); cross-check against `ir_measures` on a sample run
       (TEST-ONLY extra).
-- [ ] **Chunk 3 — experiment runner** (`src/atlas/evaluation/runner.py`,
+- [x] **Chunk 3 — experiment runner** (`src/atlas/evaluation/runner.py`,
       `benchmarks/fixture/`): config file → report (metrics table,
       per-query breakdown with best/worst, latency P50/P95/P99 with
       warm-up + repeated runs, machine + run settings, failures); report
@@ -79,12 +79,12 @@ on a small committed fixture benchmark; and an `atlas eval run` /
       reproducibility test (same config → identical metrics); committed
       fixture benchmark (few dozen docs + queries) ingested through the
       existing ingestion pipeline and indexed.
-- [ ] **Chunk 4 — statistics + sweeps** (`src/atlas/evaluation/stats.py`,
+- [x] **Chunk 4 — statistics + sweeps** (`src/atlas/evaluation/stats.py`,
       `src/atlas/evaluation/sweep.py`): paired bootstrap CI + permutation
       test between two methods; grid over BM25 `k1`/`b` and field
       weights; tables + heatmap images; train/dev split enforced for
       tuning, final numbers on held-out queries.
-- [ ] **Chunk 5 — CLI + CI quality gate** (`src/atlas/cli.py`,
+- [x] **Chunk 5 — CLI + CI quality gate** (`src/atlas/cli.py`,
       `tests/`): `atlas eval run` and `atlas eval compare`; a committed
       fixture benchmark test that fails if BM25 NDCG@10 drops below a
       stored threshold (threshold from a real run); large dataset runs
@@ -109,7 +109,29 @@ on a small committed fixture benchmark; and an `atlas eval run` /
 
 ## Progress Evidence
 
-(filled per chunk below)
+Each line: real commit, real test/lint state at that commit.
+
+- **Chunk 0** (`35b546f`): phase docs, ADR 012, SOURCES.md SciFact
+  license/URL/SHA-256 (tarball downloaded + verified 2026-12-18).
+- **Chunk 1** (`8cedeab`): benchmark JSONL format + spec; 18 tests.
+- **Chunk 2** (`0e64e4c`): five from-scratch metrics; 18 tests incl.
+  `ir_measures` cross-check (all five metrics match to 1e-9).
+- **Chunk 3** (`b038175`): runner + method registry + committed fixture
+  benchmark; 17 tests. Fixture BM25 (dev, k=10) measured: NDCG@10
+  0.8199, MRR 1.0, P@10 0.10, R@10 0.6389, AP 0.6389, 0 failures.
+- **Chunk 4** (`e0cbf72`): paired bootstrap + permutation stats,
+  sweeps with heatmap; 20 tests (hand-computed p-values); leakage test
+  proves train cells never read dev qrels. Suite: 673 passed.
+- **Chunk 5** (`d33ae0f`): `atlas eval run`/`compare` CLI (end-to-end
+  tests on a throwaway migrated SQLite DB), paired comparison library
+  (exact p-value 8/64 = 0.125 pinned by hand arithmetic), CI quality
+  floor 0.75 below measured 0.8199. Suite: 686 passed, 4 skipped.
+- **Chunk 6 code** (`e80e099` + CI fix `6ecf11b`): SciFact adapter
+  (train 809 queries/564 qrels/304 without evidence; dev 300/209/112),
+  download script with checksum verification, official-release loader
+  support (5,183 corpus docs, all parse to unique `scifact://<doc_id>`),
+  `make eval` baseline pipeline. Loader tests: 14/14 passed; full
+  suite re-verified at the gate below.
 
 ## Exit Gate
 
