@@ -1,0 +1,3 @@
+{"_id": "sample-1", "title": "Inverted indexes dominate text retrieval", "text": "Almost every production text search system is built on an inverted index mapping terms to posting lists.", "metadata": {"venue": "Sample Venue", "authors": ["A. Researcher", "B. Scientist"]}}
+{"_id": "sample-2", "title": "BM25 remains a strong baseline", "text": "BM25 with tuned k1 and b parameters is a robust, hard-to-beat baseline for lexical ranking.", "metadata": {"venue": "Sample Venue", "authors": ["C. Verifier"]}}
+{"_id": "sample-3", "title": "Evaluation requires judged queries", "text": "Ranking quality is measured with queries and relevance judgments, using metrics such as NDCG, MAP and MRR.", "metadata": {"venue": "Sample Lab", "authors": ["D. Evaluator"]}}

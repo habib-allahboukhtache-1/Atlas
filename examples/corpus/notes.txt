@@ -1,0 +1,8 @@
+Field notes on search engines.
+
+An inverted index maps terms to the documents that contain them, together
+with positions. From there, Boolean queries, TF-IDF weights and BM25
+scoring build on the same postings.
+
+The design rule for Atlas: implement the retrieval core ourselves, and
+borrow libraries only for the edges of the system.

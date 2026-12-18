@@ -2,6 +2,35 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] — Phase 1: Document Model and Ingestion v1
+
+### Added
+- `docs/adr/005`–`006`: metadata storage stack (SQLAlchemy 2.0 Core,
+  Alembic, psycopg 3, PostgreSQL 16 via Docker) and parsing strategy
+  (stdlib loaders + `pypdf` as the only new dependency).
+- Document model (`src/atlas/ingestion/models.py`): typed `Document` with
+  deterministic UUIDv5 IDs, content hash, extraction status, timestamps.
+- SHA-256 content hashing and an atomic on-disk content store (raw bytes +
+  cleaned text/headings keyed by document ID).
+- Loaders with one explicit title policy each (ADR 006): Markdown, plain
+  text, HTML (stdlib `html.parser`), SciFact JSONL, PDF (`pypdf`).
+- `documents` table via SQLAlchemy 2.0 Core + Alembic revision `0001`;
+  `docker-compose.dev.yml` for local PostgreSQL; Makefile `db-up`/`migrate`.
+- `SqlDocumentStore` with the CREATED/UPDATED/UNCHANGED contract: UNCHANGED
+  performs no write at all.
+- Ingestion pipeline with per-item statuses and FAILED rows for broken
+  files; `atlas ingest <path>` CLI entry point.
+- Deterministic sample corpus generator (`scripts/make_sample_corpus.py`)
+  and exit-gate tooling (`scripts/db_snapshot.py`).
+- Tests: 93 total (89 unit incl. SQLite in-memory store + CLI, 4
+  PostgreSQL integration tests marked `integration`, run in CI against a
+  service container and locally against Docker).
+
+### Verified
+- Phase 1 exit gate: sample corpus (7 documents) imported twice into real
+  PostgreSQL 16; second import `unchanged=7` with a byte-identical
+  SHA-256 over every database row. Evidence in `docs/CURRENT_PHASE.md`.
+
 ## [Unreleased] — Phase 0: Decisions and Foundations
 
 ### Added
