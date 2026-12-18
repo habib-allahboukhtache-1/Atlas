@@ -30,6 +30,16 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
   v1 keeps the dictionary in memory, postings on disk).
 - Point-in-time snapshot reads across index commits (Phase 8 concern).
 
+## Phase 5: Evaluation
+
+- Learning curves (metric vs corpus size / vs K sweep beyond the tuned
+  grid) and effect-size reporting (Cohen's d etc.) beside the paired
+  tests.
+- Additional BEIR datasets (NFCorpus et al.) once their licenses are
+  verified and recorded in SOURCES.md.
+- Full Robertson-Zaragoza BM25F as a sweepable method variant.
+- Cache-warm latency isolation (separate retrieval vs scoring timings).
+
 ## Phase 6: Search & API
 - Phonetic matching (Soundex / Metaphone) for name queries.
 
