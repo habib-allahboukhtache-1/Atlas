@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from atlas.ranking.bm25 import BM25Config, BM25Ranker, bm25_component
 from atlas.ranking.bm25f import BM25FConfig, BM25FRanker, FieldWeights
+from atlas.ranking.config import RankingConfig
+from atlas.ranking.explain import Explanation, ScoreComponent
 from atlas.ranking.scoring import (
     DocumentScore,
     PostingCache,
@@ -24,8 +26,11 @@ __all__ = [
     "BM25FRanker",
     "BM25Ranker",
     "DocumentScore",
+    "Explanation",
     "FieldWeights",
     "PostingCache",
+    "RankingConfig",
+    "ScoreComponent",
     "ScoringTerm",
     "TermContribution",
     "TfIdfRanker",

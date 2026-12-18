@@ -126,7 +126,7 @@ class BooleanEvaluator:
         if isinstance(node, TermQuery):
             return self._term_docs(node.field, node.text)
         if isinstance(node, PhraseQuery):
-            return self._phrase_docs(node)
+            return self.phrase_docs(node)
         if isinstance(node, AndQuery):
             return self._and_docs(node.operands)
         if isinstance(node, OrQuery):
@@ -164,7 +164,12 @@ class BooleanEvaluator:
             result = docs if result is None else result & docs
         return result if result is not None else set()
 
-    def _phrase_docs(self, node: PhraseQuery) -> set[uuid.UUID]:
+    def phrase_docs(self, node: PhraseQuery) -> set[uuid.UUID]:
+        """Documents matching a phrase node under the ADR 010 § 4 cost.
+
+        Public because the ranking signals (ADR 011 § 2) reuse exact
+        phrase matching for the phrase bonus without re-implementing it.
+        """
         tokens = list(self._analyzer.analyze(node.text))
         if not tokens:
             return set()

@@ -71,7 +71,7 @@ exactly to the final score; and one clean retrieval interface
       formulas and normalization choices documented; reference § 5/§ 6
       scores matched to ±0.000001; k1/b configurable; BM25F field weights;
       independent naive cross-check test (stated: no external library).
-- [ ] **Chunk 4 — signals, explain, top-K, retrieval interface**
+- [x] **Chunk 4 — signals, explain, top-K, retrieval interface**
       (`src/atlas/ranking/`, `src/atlas/retrieval/engine.py`): named
       configurable signals (title match, phrase bonus, URL match,
       freshness) with weights in `RankingConfig`; heap top-K with
@@ -160,6 +160,37 @@ exactly to the final score; and one clean retrieval interface
   (term, field) component scheme stated explicitly.
 - `pytest`: **520 passed + 4 skipped**; `ruff check` + `format` clean
   (88 files); `mypy --strict` clean (88 files).
+
+### Chunk 4 — signals, explain, top-K, retrieval interface
+
+- `src/atlas/ranking/`: `config.py` (typed `RankingConfig`, validated in
+  `__post_init__` MergePolicy-style: weights >= 0, halflife > 0,
+  k1 >= 0, b in [0,1]), `explain.py` (`ScoreComponent`/`Explanation`,
+  `total = math.fsum(components)` by definition), `signals.py`
+  (`SignalComputer`: title_match / url_match term fractions, phrase_bonus
+  for slop-0 phrases via the evaluator's own matcher, freshness
+  `W * 0.5 ** (age/halflife)` with caller-injected timestamps and age
+  clamped at 0; only fired signals become components).
+- `src/atlas/retrieval/engine.py`: `search(index, query, method, *, k,
+  config, analyzer, timestamps, now, explain)` + `top_k` (heap via
+  `heapq.nsmallest` over `(-score, doc)`); boolean method = doc-UUID
+  order, score 0.0; scored methods = whole-AST Boolean candidates, base
+  scores identical to the chunk-3 rankers, signals added on top; the
+  result score *is* the fsum of its components with or without an
+  attached explanation.
+- `tests/test_ranking_signals.py` + `tests/test_retrieval_engine.py`:
+  **42 tests** — hand-valued signals in isolation, config validation,
+  explain sums exactly for every scored method, score-includes-signals
+  without explanation, title/phrase/freshness end-to-end deltas exact
+  to 1e-12, heap top-K == full sort on the seeded 60-doc corpus,
+  UUID tie-break, `QuerySyntaxError`/`ValueError` propagation,
+  stop-word-only and no-match queries empty.
+- **ADR 011 § 4 amended** (chunk-4 fix): `heapq.nlargest` over
+  `(-score, doc)` selects the *smallest* score; the intended
+  (score desc, UUID asc) order is `nsmallest` over the same key, pinned
+  by the heap-vs-sort test.
+- `pytest`: **562 passed + 4 skipped**; `ruff check` + `format` clean
+  (94 files); `mypy --strict` clean (94 files).
 
 ## Exit Gate
 

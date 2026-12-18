@@ -5,9 +5,11 @@ components of :mod:`atlas.ranking.bm25` scaled by typed field weights
 (:class:`FieldWeights`, defaults title 2.0, headings 1.5, body 1.0, url
 0.5, metadata 0.5; design choices, documented as such in ADR 010).
 
-Property (pinned by tests): ``W_body = 1`` with every other weight 0
-reproduces plain BM25 on any corpus. Full Robertson-Zaragoza BM25F (its
-own per-field normalization and document-level pivot) is parked.
+Properties (pinned by tests, ADR 010 correction note): uniform weights
+(``W_f = 1`` for every field) reproduce plain BM25 exactly; ``W_body = 1``
+with every other weight 0 reproduces plain BM25 on body-qualified query
+terms. Full Robertson-Zaragoza BM25F (its own per-field normalization and
+document-level pivot) is parked.
 """
 
 from __future__ import annotations

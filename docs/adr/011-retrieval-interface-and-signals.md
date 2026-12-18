@@ -70,6 +70,12 @@ for Phase 6.
 first `k` — tested). `k ≤ 0` raises `ValueError`; `k ≥ len(candidates)`
 returns everything.
 
+*Fixed during implementation (chunk 4):* `nlargest` over `(-score, doc)`
+selects the *largest* keys — the largest `-score`, i.e. the **smallest**
+score. The intended total order (score descending, UUID ascending) is
+`heapq.nsmallest` over the same key; the implementation uses `nsmallest`,
+and the heap-vs-full-sort equivalence test pins it.
+
 ### 5. Query language surface
 
 From-scratch lexer + recursive-descent parser (no external parser lib):
