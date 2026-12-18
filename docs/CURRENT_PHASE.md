@@ -46,9 +46,12 @@ index directory with checksums, and a small read API (`get_postings`,
       (Chunk 2: `Analyzer.compact_positions` flag — standard bundle
       numbers positions pre-filter (gaps kept), reference bundle opts into
       the compact reference-example convention.)
-- [ ] In-memory builder: term → postings (doc, tf, positions, field) with
+- [x] In-memory builder: term → postings (doc, tf, positions, field) with
       per-field lengths; **reference example matched exactly** (postings,
-      tf, df, positions, field lengths, avgdl).
+      tf, df, positions, field lengths, avgdl). (Chunk 3: 13 tests — all
+      13 postings rows, df, lengths 3/3/4/3/4, avgdl 3.4 from
+      `docs/reference-example.md`; plus field separation, gap survival,
+      re-add replacement, tombstone deletes, UUID ordering.)
 - [ ] Immutable segment writer/reader: encode/decode round trip, checksum
       catches flipped bytes, interrupted write leaves the index valid.
 - [ ] Multi-segment index: add, delete via tombstones, merge (merging two
