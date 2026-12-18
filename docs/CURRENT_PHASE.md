@@ -1,173 +1,122 @@
-# Current Phase: Phase 3 — The Index Core
+# Current Phase: Phase 4 — Lexical Retrieval and Ranking
 
-Previous phase: Phase 2 (complete, tagged `phase-2`). See CHANGELOG.md.
+Previous phase: Phase 3 (complete, tagged `phase-3`). See CHANGELOG.md.
 
-Scope source: `docs/PLAN.md` § "Phase 3: The index core". **The index only
-stores and returns postings and statistics.** Boolean evaluation, TF-IDF,
-BM25 and any scoring belong to Phase 4 — nothing from there is built here.
+Scope source: `docs/PLAN.md` § "Phase 4: Search and ranking" plus Habib's
+Phase 4 brief. **Retrieval and scoring only.** Evaluation metrics (NDCG,
+MAP, MRR) are Phase 5; the API, query suggestions and UI are Phase 6;
+embeddings are Phase 7 — nothing from those phases goes in the code.
 
 ## Goal
 
-A real, disk-backed, positional inverted index: in-memory builder, immutable
-on-disk segments, delta + variable-byte compression with skip pointers,
-per-field document lengths, tombstone deletes, segment merging, versioned
-index directory with checksums, and a small read API (`get_postings`,
-`get_stats`) for Phase 4. The whole design is written down first in
-`docs/index-format.md` and ADR 008.
+Turn the Phase 3 index into a search engine: a typed query language
+(AND/OR/NOT, parentheses, exact phrases, `field:term`, proximity `"a b"~5`)
+parsed by a from-scratch lexer/parser; a Boolean evaluator over postings
+that uses the segment skip pointers for intersections and positions for
+phrase/proximity matching; TF-IDF (cosine option), BM25 with configurable
+`k1`/`b`, and field-weighted BM25F; named ranking signals with all weights
+in a typed config; heap-based top-K; explain mode whose breakdown sums
+exactly to the final score; and one clean retrieval interface
+`search(query, method, params, k)` for Phases 5 and 6 to consume.
 
-## Design decisions (locked in ADR 008)
+## Design decisions (locked in ADR 010 / ADR 011, committed before code)
 
-- One immutable segment = one file `segment.atlx`; section-based layout with
-  a blake2b-256 checksum footer; little-endian throughout.
-- Doc IDs inside a segment are **segment-local ordinals** (documents sorted
-  by UUID), delta-encoded; UUIDs live in the documents section.
-- Compression: delta + variable-byte (VByte); skip pointer every 128
-  postings entries per block.
-- **Position gaps are kept**: positions come from the analyzer as-is and the
-  index preserves them, including gaps left by stop-word removal. The
-  standard analyzer is updated to number positions *before* stop-word
-  removal (supersedes ADR 007's numbering rule for that bundle; the
-  `reference` analyzer keeps its hand-computed post-removal numbering).
-- Deletes are tombstone segments; merges physically drop tombstoned docs.
-- Index directory: `manifest.json` commit pointer + `segments/<id>/`;
-  commits are atomic (temp file + rename).
-- Memory policy: term dictionaries load at open (vocabulary-sized);
-  postings blocks are read from disk on demand (corpus-sized data never
-  needs to fit in RAM).
+- **TF-IDF default** = the ADR 004 sum (`Σ tf_sublinear · idf` over query
+  terms), because `docs/reference-example.md` § 5.3 is the binding source
+  of truth and defines exactly that; **cosine similarity** ships as an
+  explicit option (`cosine=True`) with exact document norms.
+- **BM25** = ADR 004 formulations verbatim (IDF with the +1 floor),
+  defaults `k1 = 1.5`, `b = 0.75`, both configurable.
+- **BM25F** = per-field BM25 components scaled by field weights
+  `W_f` (field-local df/dl/avgdl, global N); full Robertson–Zaragoza
+  BM25F normalization parked.
+- **Proximity/slop** = order-preserving gap-deviation cost
+  `Σ |Δp − Δq| ≤ slop`; exact phrase = slop 0 (relative gaps must match
+  the analyzed query stream, gaps included per ADR 008); Lucene
+  minimum-moves slop with reordering parked.
+- **Scoring methods** `boolean | tfidf | bm25 | bm25f`; deterministic
+  ranking (score desc, doc UUID asc); Boolean method returns UUID order,
+  no scores.
+- **Signals** (title match, phrase bonus, URL match, freshness) are named,
+  independently weighted features in a frozen `RankingConfig`; freshness
+  timestamps are injected by the caller (the retrieval core stays
+  store-agnostic); final score = base + Σ signals and the explanation's
+  components sum to it exactly (`math.fsum`, tested).
+- **No external search/ranking libraries anywhere** — core or tests.
+  Cross-validation of BM25/BM25F/TF-IDF uses an independent naive
+  implementation written from `docs/algorithms/*.md` (the brief's
+  test-only third-party permission is declined; AGENTS.md rule 1 bans
+  rank_bm25 outright — recorded in ADR 011).
 
-## Tasks
+## Tasks (tests first for every item; small chunks, each committed+pushed)
 
-- [x] `docs/index-format.md` + ADR 008 committed before any code.
-      (`e005a01`; spec extended in chunks 4, 5 and 7 with corrections and
-      the flags-bit0 baseline, each change recorded inline.)
-- [x] VByte codec + delta encoding, seeded property-based round trips.
-      (Chunk 1; 24 tests incl. hand-computed byte strings and fixed-seed
-      property tests. Spec § 2 prose corrected to match its own worked
-      example: LSB-group-first emission, the Lucene VInt convention.)
-- [x] Analyzer position-gap switch (ADR 008) with updated tests.
-      (Chunk 2: `Analyzer.compact_positions` flag — standard bundle
-      numbers positions pre-filter (gaps kept), reference bundle opts into
-      the compact reference-example convention.)
-- [x] In-memory builder: term → postings (doc, tf, positions, field) with
-      per-field lengths; **reference example matched exactly** (postings,
-      tf, df, positions, field lengths, avgdl). (Chunk 3: 13 tests — all
-      13 postings rows, df, lengths 3/3/4/3/4, avgdl 3.4 from
-      `docs/reference-example.md`; plus field separation, gap survival,
-      re-add replacement, tombstone deletes, UUID ordering.)
-- [x] Immutable segment writer/reader: encode/decode round trip, checksum
-      catches flipped bytes. (Chunk 4: 19 tests — section walk in spec
-      order, unknown sections skipped, full round trip of postings/terms/
-      lengths/stats/multi-field/gapped positions, flipped-byte and
-      truncation corruption caught, dense-ordinal compression bound
-      verified against real byte counts. Spec corrected: magic literal
-      `ATLSEGIDX` is 9 bytes, header 13. Interrupted-write validity lands
-      with the manifest commits in chunk 5.)
-- [x] Multi-segment index: add, delete via tombstones, merge. (Chunk 5:
-      `src/atlas/indexing/index.py` - manifest lists segments in commit
-      order, latest segment wins per document UUID (shadowing); deletes
-      write tombstone segments; `merge_all` rewrites live docs into one
-      segment and reaps the rest. 20 tests incl. both gate properties over
-      seeded random corpora: merge-two-segments == one-bulk-commit, and
-      delete-then-merge removes the doc from postings/lengths/stats/ids and
-      physically drops the record. Reload-from-disk == in-memory verified
-      term-by-term. Manifest per index-format.md § 4: version increments
-      per commit, blake2b-256 `commit_hash` catches hand edits (incl.
-      segment reordering); interrupted writes leave the previous manifest
-      valid, orphan segment dirs are reaped by the next commit.)
-- [x] Fields: title, headings, body, url, metadata indexed separately with
-      per-field document lengths. (Covered by chunks 3-4: fixed field IDs,
-      per-field dictionaries and postings, per-field lengths in document
-      records, per-field stats; multi-field round trip tested in
-      `test_indexing_segment.py` and `test_indexing_index.py`.)
-- [x] Index management: incremental add, merge policy, versioned directory,
-      integrity check, rebuild command. (Chunk 5: incremental add,
-      versioned directory, integrity checks. Chunk 6:
-      `MergePolicy(max_segments=N)` triggers `merge_all` when a commit
-      reaches N segments - ADR 009, tiered policies parked;
-      `atlas rebuild-index [--index-dir DIR]` wipes the index root and
-      re-indexes every extractable document via
-      `rebuild_index(store, content, root)` with `StorageConfig.segment_max_docs`
-      batches - ADR 009; `DocumentStore.all_documents()` added for
-      deterministic iteration. 8 tests: threshold auto-merge, bad threshold,
-      field mapping, skip-without-content, batch/segment counts, policy
-      merge, wipe + idempotence, CLI end-to-end.)
-- [x] Global stats: document count, average field lengths, df per term.
-      (Chunk 5: `Index.get_stats()` -> `IndexStats(num_docs, fields)` with
-      `FieldStats.avg_length`; df per term via `document_frequency`,
-      shadow-filtered; aggregation across segments tested.)
-- [x] Read API for Phase 4. (Chunk 5: `postings(field, term)`,
-      `document_frequency(field, term)`, `length(doc, field)`,
-      `terms(field)`, `document_ids()`, `get_stats()` - shadow-filtered,
-      UUID-sorted postings; unknown fields raise `KeyError`.)
-- [x] Compression measured for real: index size with and without
-      compression on a real corpus (numbers from actual runs only).
-      (Chunk 7: `scripts/measure_compression.py` builds the same corpus
-      twice through the real ingestion pipeline - delta+VByte vs a
-      fixed-width baseline (segment header flags bit0, new, spec § 1.1).
-      Real runs, deterministic (re-run byte-identical): docs/ corpus -
-      17 docs, 11,131 tokens, 142,921 B compressed vs 218,575 B
-      uncompressed (1.53x); seeded synthetic 1,000 docs, 635,286 tokens,
-      1,209,949 B vs 3,855,614 B (3.19x). Dense worst case pinned by
-      test: 1,000 docs all containing "cat" stay < 32 B/doc. 6 new tests:
-      uncompressed round trip identical, flag byte, corruption caught,
-      larger-on-disk, index-level reload/merge equivalence.)
+- [ ] **Chunk 1 — query AST + parser** (`src/atlas/query/`): grammar for
+      AND, OR, NOT, parentheses, `"exact phrases"`, `field:term`,
+      `"a b"~5`; typed frozen-dataclass AST with canonical formatting;
+      `QuerySyntaxError` with clear messages. Tests: precedence
+      (NOT > AND > OR), nesting, implicit AND (juxtaposition — reference
+      Q2 `cat dog`), field qualifiers, slop, malformed queries,
+      round-trip `parse(format(parse(q))) == parse(q)`.
+- [ ] **Chunk 2 — postings cursors + Boolean evaluator**
+      (`src/atlas/retrieval/`): segment-level cursor that jumps via the
+      skip table (`skip_to`), index-level ownership-filtered merge cursor;
+      AND/OR/NOT evaluation; phrase/proximity matching over positions with
+      the ADR 010 cost; query terms go through the *same* analyzer as
+      indexing. Tests: reference-example phrase cases (including stop-word
+      gaps with the standard analyzer), skip-based AND == naive set
+      intersection over seeded random corpora, cursor skip counters prove
+      skips are used.
+- [ ] **Chunk 3 — TF-IDF + BM25 + BM25F** (`src/atlas/ranking/`,
+      `docs/algorithms/tfidf.md`, `docs/algorithms/bm25.md`): exact
+      formulas and normalization choices documented; reference § 5/§ 6
+      scores matched to ±0.000001; k1/b configurable; BM25F field weights;
+      independent naive cross-check test (stated: no external library).
+- [ ] **Chunk 4 — signals, explain, top-K, retrieval interface**
+      (`src/atlas/ranking/`, `src/atlas/retrieval/engine.py`): named
+      configurable signals (title match, phrase bonus, URL match,
+      freshness) with weights in `RankingConfig`; heap top-K with
+      deterministic tie-break; `Explanation` whose components sum exactly
+      to the score (tested); `search(index, query, method, params, k)`
+      returning ranked results with optional explanations; all four
+      methods end-to-end.
+- [ ] **Stretch — WAND** (only if everything above is done and green):
+      dynamic pruning top-K with a test proving identical top-K results to
+      exhaustive scoring; otherwise it stays parked.
+- [ ] **Gate docs**: `docs/how-it-works/phase-4-retrieval-and-ranking.md`
+      (plain language + 3 questions), CHANGELOG entry, exit-gate evidence
+      with real command output, CI green, propose tag `phase-4`.
 
 ## Out of scope (parking lot)
 
-- Boolean/phrase evaluators, TF-IDF, BM25, scoring → Phase 4.
-- WAND / Block-Max, Elias-Fano / PForDelta compression → parking lot.
-- Snapshot/point-in-time reads across commits → parking lot (Phase 8).
+- Evaluation metrics (NDCG/MAP/MRR/precision/recall) → Phase 5.
+- API endpoints, query suggestions, UI → Phase 6.
+- Embeddings/hybrid → Phase 7.
+- WAND/Block-Max, full BM25F normalization, Lucene minimum-moves slop,
+  per-doc norm caching → parking lot (see `docs/parking-lot.md`).
 
 ## Progress Evidence
 
-Chunks 1-4 are recorded inline in the task list above (each with its test
-count and the exact gate it proves).
-
-**Chunk 5** (`68a3fbc`): multi-segment index. 21 tests in
-`tests/test_indexing_index.py`, including both phase gate properties over
-seeded random corpora: merge-two-segments == one-bulk-commit, and
-delete-then-merge removes the document from postings, lengths, stats, ids
-and physically from the segment. Reload-from-disk == in-memory verified
-term-by-term. Manifest per spec § 4: version increments per commit,
-blake2b-256 `commit_hash` catches hand edits including segment reordering;
-interrupted writes leave the previous manifest valid; orphan segment dirs
-reaped by the next commit. Gates: 381 passed, ruff/mypy clean.
-
-**Chunk 6** (`58cbb6a`): merge policy + rebuild. 11 tests (auto-merge
-threshold and its rejection, field mapping incl. minimal document,
-skip-without-cleaned-content, batch-size → segment-count control, policy
-merge, wipe + idempotence with on-disk segment-dir count, CLI end-to-end
-via `atlas rebuild-index`). ADR 009. Gates: 392 passed, ruff/mypy clean.
-
-**Chunk 7** (`08e90fa`): real compression measurements. See the
-compression task above for the run table; `docs/how-it-works/
-phase-3-index-core.md` records the same numbers with their exact commands.
-Gates: 398 passed + 4 skipped (integration), ruff/mypy clean.
+(filled per chunk below)
 
 ## Exit Gate
 
-- [x] Reference example: index built from `docs/reference-example.md`
-      matches the hand-computed postings, tf, df, positions and field
-      lengths exactly.
-      (Chunk 3: all 13 postings rows, df, lengths 3/3/4/3/4, avgdl 3.4 —
-      `tests/test_indexing_builder.py`, 13 tests.)
-- [x] Property tests pass: encode/decode round trip; merge of two segments
-      equals one segment built from all documents; delete-then-merge removes
-      the document everywhere.
-      (Round trips: chunk 1 VByte (24 tests) + chunk 4 segment (19 tests).
-      Both index-level properties over seeded random corpora: chunk 5,
-      `tests/test_indexing_index.py`.)
-- [x] Reliability tests pass: flipped byte caught by the integrity check;
-      reload from disk gives results identical to the in-memory index;
-      interrupted write leaves a valid index.
-      (Flipped byte + truncation: chunk 4; checksum also covers the
-      uncompressed baseline (chunk 7). Reload == in-memory, term-by-term:
-      chunk 5. Interrupted writes: manifest tmp + `os.replace` protocol,
-      orphan reaping, hand-edited manifest and commit_hash mismatch —
-      chunk 5 tests.)
-- [x] All tests pass; `ruff` and `mypy --strict` clean.
-      (398 passed + 4 skipped (PostgreSQL integration, need Docker);
-      `ruff check` + `ruff format --check` + `mypy` clean on 2026-12-18.)
-- [x] CI green on the final push; evidence recorded here.
-      (Run 50327851716 on `08e90fa` — conclusion `success`, 2026-12-18.
-      Chunk 5 (`50318439302`) and chunk 6 (`50320359083`) runs also green.)
+- [ ] Parser: precedence, nesting, malformed queries with clear errors,
+      round-trip printing all tested; reference Q2 (`cat dog`) parses to
+      AND semantics.
+- [ ] Boolean evaluator: reference phrase cases pass (stop-word gaps with
+      the standard analyzer); skip-pointer AND == naive intersection over
+      seeded corpora; skip usage proven (counters), not assumed.
+- [ ] TF-IDF matches `docs/reference-example.md` § 5 to ±0.000001; cosine
+      option documented (`docs/algorithms/tfidf.md`) and tested.
+- [ ] BM25 matches § 6 to ±0.000001 with configurable k1/b; BM25F
+      documented (`docs/algorithms/bm25.md`), reduces to BM25 when only
+      body is weighted, cross-checked against an independent naive
+      implementation (no external libraries anywhere).
+- [ ] Signals: each of title/phrase/url/freshness tested in isolation and
+      through the engine; weights live in the typed config.
+- [ ] Explain: every result's breakdown sums exactly to its final score
+      (tested); top-K via heap with deterministic tie-break tested.
+- [ ] `search()` interface: all four methods, k, params, explanations —
+      end-to-end tested; deterministic across runs.
+- [ ] All tests pass; `ruff` and `mypy --strict` clean; CI green on the
+      final push; evidence recorded here.
