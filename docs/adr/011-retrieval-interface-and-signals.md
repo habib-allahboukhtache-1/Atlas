@@ -97,6 +97,23 @@ lagging cursor with `skip_to(leading.doc)`. Tests prove skips are actually
 used (decode counters) and that results equal naive set intersection over
 seeded random corpora.
 
+Two semantics fixed during implementation (chunk 2):
+
+- **Sparse skip targets.** A skip target need not exist in the segment
+  being skipped — postings lists are sparse. `skip_to` therefore locates
+  the target by *insertion ordinal* (bisect over the segment's UUID-sorted
+  document records), not by exact membership: "first posting >= target"
+  stays well-defined, and a target absent from the segment only exhausts
+  that cursor when the segment truly has no postings at or after it.
+  Treating absence as "exhaust" silently drops every later document of
+  the segment from intersections.
+- **Per-cursor ownership.** The merge takes `(segment position, cursor)`
+  pairs and an index-level `winning_segment(doc)` predicate: the cursor
+  of segment *i* emits document *d* only when *i* is *d*'s winning
+  segment. A global "is live" predicate is not enough — a shadowed
+  re-add is live, and its stale copy (with stale positions) would
+  otherwise surface twice and corrupt phrase matching.
+
 ### 7. No external search/ranking libraries — anywhere
 
 AGENTS.md rule 1 bans rank_bm25 and external search abstractions outright;

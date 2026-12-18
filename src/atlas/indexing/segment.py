@@ -23,6 +23,7 @@ stream.
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import struct
 import uuid
@@ -56,6 +57,7 @@ __all__ = [
     "DocumentRecord",
     "Segment",
     "SegmentCorruptionError",
+    "SegmentPostingsCursor",
     "decode_segment",
     "encode_from_records",
     "encode_segment",
@@ -140,6 +142,12 @@ class Segment:
         self._path = path
         self._documents = documents
         self._doc_by_uuid = {record.doc: record for record in documents if not record.tombstone}
+        # Ordinals are UUID-sorted (ADR 008); the map lets cursors turn a
+        # target document into the ordinal its skip group is chosen by, and
+        # the parallel list supports insertion-point lookups for sparse
+        # skip targets (documents this segment never indexed).
+        self._ordinal_by_uuid = {record.doc: ordinal for ordinal, record in enumerate(documents)}
+        self._doc_uuids = [record.doc for record in documents]
         self._terms = terms
         self._stats = stats
         self._num_docs = num_docs
@@ -209,6 +217,35 @@ class Segment:
         """Per-field aggregates stored in the stats section."""
         self._check_field(field)
         return self._stats.get(FIELD_TO_ID[field], FieldStats(doc_count=0, total_tokens=0))
+
+    def ordinal_of(self, doc_id: uuid.UUID) -> int | None:
+        """Document ordinal of ``doc_id`` (its index in the UUID-sorted records)."""
+        return self._ordinal_by_uuid.get(doc_id)
+
+    def insertion_ordinal(self, doc_id: uuid.UUID) -> int:
+        """Ordinal at which ``doc_id`` sits in the UUID-sorted records.
+
+        Equal to :meth:`ordinal_of` for documents this segment indexes; for
+        absent ones, the insertion point - how many records sort strictly
+        before it. Sparse cursors need this: "first posting >= target" is
+        well-defined even when the segment has never heard of the target,
+        and the target's postings (if any) cannot start before this ordinal.
+        """
+        return bisect.bisect_left(self._doc_uuids, doc_id)
+
+    def doc_at(self, ordinal: int) -> uuid.UUID:
+        """Document UUID at ``ordinal``; out-of-range means a corrupt block."""
+        if ordinal < 0 or ordinal >= len(self._documents):
+            raise SegmentCorruptionError(f"posting ordinal {ordinal} beyond document count")
+        return self._documents[ordinal].doc
+
+    def postings_cursor(self, field: str, term: str) -> SegmentPostingsCursor | None:
+        """Skip-aware forward cursor over one term's block; ``None`` if absent."""
+        self._check_field(field)
+        entry = self._terms.get(field, {}).get(term)
+        if entry is None:
+            return None
+        return SegmentPostingsCursor(self, term, entry)
 
     @staticmethod
     def _check_field(field: str) -> None:
@@ -281,6 +318,195 @@ class Segment:
             raise
         except (struct.error, ValueError, IndexError) as error:
             raise SegmentCorruptionError(f"malformed postings block: {error}") from error
+
+
+class SegmentPostingsCursor:
+    """Forward-only, skip-aware iterator over one term's postings block.
+
+    The block bytes are read once (same per-query block granularity as
+    :meth:`Segment.postings`), then decoded entry by entry. :meth:`skip_to`
+    repositions via the block's skip table - it seeks to the skip group at
+    or before the target ordinal and decodes forward, discarding entries
+    below the target (index-format.md § 2, ADR 011 § 6). The counters
+    :attr:`entries_decoded` / :attr:`groups_skipped` exist so tests can
+    prove skipping happens instead of assuming it.
+
+    Compressed blocks delta-code ordinals across the *whole* entry stream,
+    so a group start's stored value is a delta from the previous entry.
+    The skip table carries the group's absolute ordinal, which re-baselines
+    the delta chain (the stored delta is decoded and discarded).
+    """
+
+    def __init__(self, segment: Segment, term: str, entry: _TermEntry) -> None:
+        self._segment = segment
+        self._term = term
+        self._entry = entry
+        self._data: bytes | None = None
+        self._entry_count = 0
+        self._skip_count = 0
+        self._skip_ordinals: list[int] = []
+        self._skip_offsets: list[int] = []
+        self._next_index = 0  # entry index that ``_offset`` points at
+        self._offset = 0  # byte offset of the next entry within the block
+        self._previous_ordinal = 0  # delta baseline
+        self._baseline = False  # re-baselined by skip_to; skip the increase check once
+        self._current: Posting | None = None
+        self._exhausted = False
+        self._entries_decoded = 0
+        self._groups_skipped = 0
+
+    # -- counters ----------------------------------------------------------------
+
+    @property
+    def entries_decoded(self) -> int:
+        """Entries actually decoded so far (the skip-savings proof)."""
+        return self._entries_decoded
+
+    @property
+    def groups_skipped(self) -> int:
+        """How many :meth:`skip_to` calls jumped to a non-initial group."""
+        return self._groups_skipped
+
+    # -- iteration ------------------------------------------------------------------
+
+    def peek(self) -> Posting | None:
+        """The entry the cursor is positioned at, without consuming it."""
+        self._ensure_loaded()
+        if self._current is None and not self._exhausted:
+            if self._next_index >= self._entry_count:
+                self._exhausted = True
+            else:
+                self._current = self._decode_raw()
+        return self._current
+
+    def advance(self) -> None:
+        """Consume the current entry (``None`` once exhausted is a no-op)."""
+        self._current = None
+
+    def skip_to(self, target: uuid.UUID) -> None:
+        """Position at the first entry whose document is ``>= target``.
+
+        The target need not exist in this segment (postings lists are
+        sparse): the insertion ordinal locates it anyway. Uses the skip
+        table to jump whole 128-entry groups, then decodes forward.
+        """
+        self._ensure_loaded()
+        self._current = None
+        if self._entry_count == 0:
+            self._exhausted = True
+            self._next_index = self._entry_count
+            return
+        ordinal = self._segment.insertion_ordinal(target)
+        group = max(bisect.bisect_right(self._skip_ordinals, ordinal) - 1, 0)
+        self._next_index = group * _SKIP_INTERVAL
+        self._offset = self._skip_offsets[group]
+        self._previous_ordinal = self._skip_ordinals[group]
+        # Entry 0 is absolute even in compressed blocks; group starts > 0
+        # need the skip ordinal to re-baseline the delta chain.
+        self._baseline = self._next_index > 0
+        self._exhausted = False
+        if self._next_index > 0:
+            self._groups_skipped += 1
+        while self._next_index < self._entry_count:
+            posting = self._decode_raw()
+            if posting.doc >= target:
+                self._current = posting
+                return
+        self._exhausted = True
+
+    def collect(self) -> list[Posting]:
+        """Drain the remaining entries in order."""
+        result: list[Posting] = []
+        while (posting := self.peek()) is not None:
+            result.append(posting)
+            self.advance()
+        return result
+
+    # -- internals -------------------------------------------------------------------
+
+    def _ensure_loaded(self) -> None:
+        """Read the block once and parse its header and skip table."""
+        if self._data is not None:
+            return
+        entry = self._entry
+        with self._segment.path.open("rb") as handle:
+            handle.seek(entry.postings_offset)
+            data = handle.read(entry.postings_length)
+        if len(data) != entry.postings_length:
+            raise SegmentCorruptionError(f"truncated postings block for {self._term!r}")
+        entry_count, skip_count = struct.unpack_from("<II", data, 0)
+        if skip_count != (entry_count + _SKIP_INTERVAL - 1) // _SKIP_INTERVAL:
+            raise SegmentCorruptionError("skip count does not match entry count")
+        skip_ordinals: list[int] = []
+        skip_offsets: list[int] = []
+        offset = 8
+        for _ in range(skip_count):
+            ordinal, byte_offset = struct.unpack_from("<II", data, offset)
+            offset += 8
+            skip_ordinals.append(ordinal)
+            skip_offsets.append(byte_offset)
+        self._data = data
+        self._entry_count = entry_count
+        self._skip_count = skip_count
+        self._skip_ordinals = skip_ordinals
+        self._skip_offsets = skip_offsets
+        self._next_index = 0
+        self._offset = offset
+        self._previous_ordinal = 0
+        self._baseline = False
+        self._exhausted = entry_count == 0
+
+    def _decode_raw(self) -> Posting:
+        """Decode the entry at ``_offset``, advancing offset and index state."""
+        data = self._data
+        assert data is not None  # _ensure_loaded ran
+        entry_index = self._next_index
+        entry_start = self._offset
+        # Verify the skip table where the stream crosses a group boundary.
+        at_boundary = entry_index > 0 and entry_index % _SKIP_INTERVAL == 0
+        group = entry_index // _SKIP_INTERVAL
+        if at_boundary and group < self._skip_count and self._skip_offsets[group] != entry_start:
+            raise SegmentCorruptionError(f"skip pointer offset mismatch at entry {entry_index}")
+        if self._segment._compressed:
+            ordinal_delta, offset = decode_vbyte(data, self._offset)
+            if entry_index == 0:
+                ordinal = ordinal_delta
+            elif self._baseline:
+                # Group start: the stored delta is relative to the previous
+                # entry (never decoded); the skip ordinal is authoritative.
+                ordinal = self._previous_ordinal
+            else:
+                ordinal = self._previous_ordinal + ordinal_delta
+            tf, offset = decode_vbyte(data, offset)
+            position_count, offset = decode_vbyte(data, offset)
+            positions, offset = decode_delta_vbyte_stream(data, offset, position_count)
+        else:
+            # Uncompressed baseline: fixed-width absolute values.
+            (ordinal,) = struct.unpack_from("<I", data, self._offset)
+            (tf,) = struct.unpack_from("<I", data, self._offset + 4)
+            (position_count,) = struct.unpack_from("<I", data, self._offset + 8)
+            if self._offset + 12 + 4 * position_count > len(data):
+                raise SegmentCorruptionError("truncated uncompressed positions")
+            positions = list(struct.unpack_from(f"<{position_count}I", data, self._offset + 12))
+            offset = self._offset + 12 + 4 * position_count
+            if self._baseline and ordinal != self._previous_ordinal:
+                raise SegmentCorruptionError(
+                    f"skip pointer ordinal mismatch at entry {entry_index}"
+                )
+        self._offset = offset
+        if entry_index > 0 and not self._baseline and ordinal <= self._previous_ordinal:
+            raise SegmentCorruptionError(f"postings not ordinal-increasing at entry {entry_index}")
+        if tf != len(positions):  # consistency rule 2
+            raise SegmentCorruptionError(
+                f"tf {tf} != position count {len(positions)} at entry {entry_index}"
+            )
+        if at_boundary and group < self._skip_count and self._skip_ordinals[group] != ordinal:
+            raise SegmentCorruptionError(f"skip pointer ordinal mismatch at entry {entry_index}")
+        self._previous_ordinal = ordinal
+        self._baseline = False
+        self._next_index = entry_index + 1
+        self._entries_decoded += 1
+        return Posting(doc=self._segment.doc_at(ordinal), tf=tf, positions=tuple(positions))
 
 
 # --- encoding ----------------------------------------------------------------------

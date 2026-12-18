@@ -38,6 +38,7 @@ from atlas.indexing.segment import (
     DocSource,
     Segment,
     SegmentCorruptionError,
+    SegmentPostingsCursor,
     decode_segment,
     encode_from_records,
     encode_segment,
@@ -184,6 +185,36 @@ class Index:
         dictionary values: a shadowed segment's dictionary can overcount.
         """
         return len(self.postings(field, term))
+
+    def posting_cursors(self, field: str, term: str) -> list[tuple[int, SegmentPostingsCursor]]:
+        """Per-segment skip-aware cursors for ``(field, term)``, with positions.
+
+        Each pair is ``(segment position, cursor)`` in commit order; the
+        position is the index into the segment list, the same key
+        :meth:`winning_segment` reports. Phase 4's owned-cursor merge turns
+        the pairs into one UUID-ordered, ownership-filtered stream
+        (ADR 011 § 6): a cursor may only emit documents its own segment
+        wins, so shadowed copies never leak into results.
+        """
+        self._check_field(field)
+        cursors: list[tuple[int, SegmentPostingsCursor]] = []
+        for position, segment in enumerate(self._segments):
+            cursor = segment.postings_cursor(field, term)
+            if cursor is not None:
+                cursors.append((position, cursor))
+        return cursors
+
+    def owns(self, doc_id: uuid.UUID) -> bool:
+        """Whether ``doc_id`` is live in this view (not tombstoned/shadowed)."""
+        return self._owners.get(doc_id) is not None
+
+    def winning_segment(self, doc_id: uuid.UUID) -> int | None:
+        """Position of the segment whose copy of ``doc_id`` is live.
+
+        ``None`` when the document is absent or tombstoned. This is the
+        ownership key :meth:`postings` and the owned-cursor merge filter by.
+        """
+        return self._owners.get(doc_id)
 
     def length(self, doc_id: uuid.UUID, field: str) -> int | None:
         """Token count of ``doc_id`` in ``field``; ``None`` if absent/deleted."""

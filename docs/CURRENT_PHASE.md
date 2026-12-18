@@ -50,14 +50,14 @@ exactly to the final score; and one clean retrieval interface
 
 ## Tasks (tests first for every item; small chunks, each committed+pushed)
 
-- [ ] **Chunk 1 — query AST + parser** (`src/atlas/query/`): grammar for
+- [x] **Chunk 1 — query AST + parser** (`src/atlas/query/`): grammar for
       AND, OR, NOT, parentheses, `"exact phrases"`, `field:term`,
       `"a b"~5`; typed frozen-dataclass AST with canonical formatting;
       `QuerySyntaxError` with clear messages. Tests: precedence
       (NOT > AND > OR), nesting, implicit AND (juxtaposition — reference
       Q2 `cat dog`), field qualifiers, slop, malformed queries,
       round-trip `parse(format(parse(q))) == parse(q)`.
-- [ ] **Chunk 2 — postings cursors + Boolean evaluator**
+- [x] **Chunk 2 — postings cursors + Boolean evaluator**
       (`src/atlas/retrieval/`): segment-level cursor that jumps via the
       skip table (`skip_to`), index-level ownership-filtered merge cursor;
       AND/OR/NOT evaluation; phrase/proximity matching over positions with
@@ -97,6 +97,38 @@ exactly to the final score; and one clean retrieval interface
 ## Progress Evidence
 
 (filled per chunk below)
+
+### Chunk 1 — query AST + parser (commit `b791b21`)
+
+- `tests/test_query_parser.py`: 59 tests — precedence (NOT > AND > OR),
+  nesting, flattening, implicit AND, field qualifiers, slop, case
+  sensitivity, malformed queries (named problems + source positions,
+  unclosed groups report the opening paren), canonical formatting,
+  round-trip corpus, frozen/hashable nodes.
+- `pytest`: 457 passed + 4 skipped (integration) at that commit;
+  `ruff check` / `ruff format --check` / `mypy --strict` clean.
+
+### Chunk 2 — postings cursors + Boolean evaluator
+
+- `tests/test_retrieval_boolean.py`: 26 tests — reference Q1/Q2 sets,
+  AND/OR/NOT with grouping, stop-word-only terms match nothing, reference
+  phrase cases on the compact-position analyzer (incl. the reversed-order
+  cost pinning ADR 010 § 4: `"cat dog"~3` matches D2, `~2` does not),
+  stop-word gaps on the standard analyzer (ADR 008 pre-filter positions:
+  `"cat the sat"` == `"cat bird sat"` gap-wise), TF picks the best
+  occurrence pair, field-qualified terms/phrases, `phrase_matches` pure
+  cost function, skip counters prove groups are jumped (300-doc corpus,
+  `skip_to` mid-block: 1 group skipped, 173/300 entries decoded),
+  owned-cursor merge in UUID order across shadowing, tombstones, phrase
+  positions taken from the winning segment only, and skip-based AND ==
+  naive intersection over a seeded 120-doc two-segment corpus.
+- Bugs found and fixed by the tests (recorded in ADR 011 § 6): sparse
+  skip targets exhausted segment cursors instead of positioning by
+  insertion ordinal; the owned merge needed per-cursor (segment position)
+  ownership, not a global liveness predicate.
+- `pytest`: **483 passed + 4 skipped** (integration needs Docker PG);
+  `ruff check` + `ruff format --check` clean (81 files);
+  `mypy --strict` clean (81 files).
 
 ## Exit Gate
 
