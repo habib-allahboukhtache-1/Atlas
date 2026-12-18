@@ -110,4 +110,6 @@ snapshot-proof behavior on tricky strings.
 - [x] Determinism test passes (byte-identical repeated runs). (Chunk 6.)
 - [x] All tests pass; `ruff` and `mypy --strict` clean. (309 passed;
       ruff clean; mypy strict clean over 63 files — evidence above.)
-- [ ] CI green on the final push; evidence recorded here.
+- [x] CI green on the final push; evidence recorded here. (GitHub Actions
+      run `50307010591` on commit `0ec5154`: **success**; chunk 8's run
+      `50306736592` and every chunk 5–7 run were green as well.)
