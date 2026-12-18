@@ -1,90 +1,52 @@
-# Current Phase: Phase 1 — Document Model and Ingestion v1
+# Current Phase: Phase 2 — Text-Processing Pipeline
 
-Previous phase: Phase 0 (complete, tagged `phase-0`). See CHANGELOG.md.
+Previous phase: Phase 1 (complete, tagged `phase-1`). See CHANGELOG.md.
+
+Scope source: `docs/PLAN.md` § "Phase 2: Text-processing pipeline". (The
+inverted index is Phase 3 — not this phase.)
 
 ## Goal
-Get documents into the system in a clean, repeatable way: one typed document
-model, idempotent ingestion, PostgreSQL metadata (migrations from day one),
-raw + cleaned content on disk, and loaders for the benchmark dataset,
-Markdown/plain text, HTML and PDF.
+Turn raw text into the deterministic token streams the index will consume:
+composable analyzer steps, positions and character offsets preserved, one
+analyzer shared by indexing and querying, near-duplicate detection, and
+snapshot-proof behavior on tricky strings.
 
 ## Tasks
-- [x] ADR 005: storage stack (SQLAlchemy 2.0 + Alembic + psycopg v3, PostgreSQL via Docker for dev).
-- [x] ADR 006: parsing strategy and dependencies (stdlib HTML parser, pypdf for PDF).
-- [x] Document model: stable ID, canonical source, title, description, main text, headings, language, dates, author, source, content type, content hash, extraction status, timestamps.
-- [x] Content hashing (SHA-256 of raw bytes) for idempotency and exact dedup.
-- [x] On-disk content store: raw bytes + cleaned content keyed by document ID.
-- [x] Loaders, all emitting the same document model, with one explicit title policy per loader:
-  - Markdown / plain text
-  - HTML (stdlib html.parser — no new dependency)
-  - Benchmark JSONL (SciFact format)
-  - PDF (via pypdf — new dependency, justified in ADR 006)
-- [x] Metadata store: PostgreSQL via SQLAlchemy 2.0 Core + Alembic migration (day one).
-- [x] Ingestion pipeline: load → hash → dedup → persist, with result statuses
-      (created / updated / unchanged; failed files are persisted as FAILED rows).
-- [x] Idempotency: importing the corpus twice changes nothing the second time.
+- [ ] `Token` / `TokenStream` model: token text, 0-based position in the
+      final stream, character `start`/`end` offsets in the normalized text.
+- [ ] Analyzer concept: a named bundle of `AnalysisStep`s; the indexing
+      analyzer and the query analyzer are the *same* bundle (mismatch test).
+- [ ] Steps, each a small composable module:
+  - Unicode normalization (NFKC, stdlib `unicodedata`)
+  - HTML cleaning (strip tags/entities from leftover markup)
+  - Boilerplate removal (conservative line heuristics)
+  - Language detection (stdlib heuristics: script + function words)
+  - Sentence and heading segmentation
+  - Tokenization (stdlib `re`, Unicode-aware, documented word policy)
+  - Lowercasing
+  - Stop-word handling (hand-rolled per-language lists)
+  - Stemming: from-scratch Porter (1980) behind a `Stemmer` interface
+- [ ] Near-duplicate detection: from-scratch MinHash + LSH banding over
+      token shingles; deterministic; duplicate pairs reported.
+- [ ] Determinism: same input → byte-identical output (tested).
+- [ ] Reference test: tokenize the 5 documents of `docs/reference-example.md`
+      with the reference analyzer configuration and match the hand-computed
+      token streams and positions exactly.
+- [ ] Exit-gate snapshots: 20+ tricky strings (URLs, emails, hyphens,
+      apostrophes, accents, numbers, code snippets) pinned as literal
+      expected token lists — no snapshot framework dependency.
+- [ ] Wire analysis into ingestion: analyzed per-field token streams saved
+      beside cleaned content (Phase 3 consumes them).
 
 ## Out of scope (parking lot)
-- Near-duplicate detection (MinHash/SimHash) → Phase 2.
-- Language detection → Phase 2.
-- Web crawling → Phase 8.
+- Snowball/Porter2 variants, multilingual stemmers → post-v1.0 (parking lot).
+- `langdetect`/fasttext evaluation → parking lot; stdlib heuristics first.
+- CSS-aware boilerplate removal → parking lot (already listed from Phase 1).
+- Duplicate-serving APIs over stored fingerprints → Phase 6.
 
-## Exit Gate — VERIFIED 2026-12-18
-
-### 1. Import the full sample corpus twice; the second import changes nothing
-(real PostgreSQL 16 in Docker, `docker-compose.dev.yml`, migration `0001`
-applied via `alembic upgrade head`; corpus = `examples/corpus/`, 5 files →
-7 documents, generated deterministically by `scripts/make_sample_corpus.py`)
-
-First import:
-
-```
-  created  examples\corpus\abstract.pdf
-  created  examples\corpus\atlas.md
-  created  scifact://sample-1
-  created  scifact://sample-2
-  created  scifact://sample-3
-  created  examples\corpus\notes.txt
-  created  examples\corpus\ranking.html
-total: 7 document(s) — created=7, updated=0, unchanged=0, failed=0
-rows=7 table_hash=dab9a191043fba8f06f2d0689286dd1254fa2039f8b48bb77ce8f03a3cc06089
-```
-
-Second import (immediately after):
-
-```
-unchanged  examples\corpus\abstract.pdf
-unchanged  examples\corpus\atlas.md
-unchanged  scifact://sample-1
-unchanged  scifact://sample-2
-unchanged  scifact://sample-3
-unchanged  examples\corpus\notes.txt
-unchanged  examples\corpus\ranking.html
-total: 7 document(s) — created=0, updated=0, unchanged=7, failed=0
-rows=7 table_hash=dab9a191043fba8f06f2d0689286dd1254fa2039f8b48bb77ce8f03a3cc06089
-```
-
-`table_hash` (SHA-256 over every row of `documents`, `scripts/db_snapshot.py`)
-is byte-identical: the second import wrote nothing — not even `updated_at`.
-The UNCHANGED contract is additionally pinned by unit tests that compare raw
-database rows before/after (`tests/test_document_store.py`,
-`tests/test_pipeline.py`).
-
-### 2. All unit tests pass; `ruff` and `mypy --strict` clean
-
-```
-ruff check src tests scripts   -> All checks passed!
-ruff format --check            -> 42 files already formatted
-mypy (strict)                  -> Success: no issues found in 40 source files
-pytest (unit + integration)    -> 93 passed in 1.84s   (0 skipped; the 4
-                                  PostgreSQL integration tests ran against
-                                  the live Docker instance)
-```
-
-### 3. CI green on the final push
-
-- Final push `6719a98` ("fix: add .gitattributes..."), run 50195691846:
-  **success** in 45s.
-- CI log confirms `93 passed in 1.02s` — the 4 PostgreSQL integration tests
-  ran against the GitHub Actions `postgres:16-alpine` service container
-  (nothing skipped).
+## Exit Gate
+- [ ] 20+ snapshot tests on tricky strings pass.
+- [ ] Reference tokenization test matches `docs/reference-example.md` exactly.
+- [ ] Determinism test passes (byte-identical repeated runs).
+- [ ] All tests pass; `ruff` and `mypy --strict` clean.
+- [ ] CI green on the final push; evidence recorded here.

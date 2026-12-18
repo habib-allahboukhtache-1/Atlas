@@ -9,6 +9,15 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 - PDF title extraction via first-page heading heuristics (ADR 006 defers to v2).
 - `pdfplumber`/`pdfminer.six` evaluation if `pypdf` extraction quality is insufficient.
 
+## Phase 2: Text Processing
+- Explicit URL/email token handling in the tokenizer (ADR 007 splits them on
+  separators; revisit only if Phase 3/4 proves it needed).
+- `snowballstemmer` / Porter2 evaluation if hand-rolled Porter quality proves
+  insufficient (ADR 007 rejected it for v2; needs a new ADR to revisit).
+- `langdetect` / fastText evaluation if stdlib heuristics prove too coarse.
+- Serving duplicate/near-duplicate queries over stored MinHash fingerprints
+  (fingerprints are produced in Phase 2; querying them is Phase 6).
+
 ## Phase 3: Index Core
 - Dynamic pruning via WAND / Block-Max WAND algorithm for top-K retrieval acceleration.
 - Specialized compression schemes (e.g., Elias-Fano, PForDelta) beyond Variable Byte / Delta encoding.
