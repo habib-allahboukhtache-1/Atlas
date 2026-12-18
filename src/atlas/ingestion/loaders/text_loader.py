@@ -39,6 +39,8 @@ def normalize_newlines(text: str) -> str:
 class TextLoader:
     """Handles Markdown or plain text files (one instance per kind)."""
 
+    source_system = "file"
+
     def __init__(self, kind: TextKind) -> None:
         self._kind = kind
         self.content_kind = _KIND_TO_CONTENT[kind]

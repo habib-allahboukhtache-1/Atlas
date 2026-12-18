@@ -153,6 +153,7 @@ class HtmlLoader:
     """Loads .html/.htm files."""
 
     content_kind = ContentKind.HTML
+    source_system = "file"
 
     def can_load(self, path: Path) -> bool:
         return path.suffix.lower() in HTML_EXTENSIONS

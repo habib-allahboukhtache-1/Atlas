@@ -46,6 +46,7 @@ class Loader(Protocol):
     """A loader maps one input path to one or more documents."""
 
     content_kind: ContentKind
+    source_system: str
 
     def can_load(self, path: Path) -> bool:
         """True if this loader claims the file (extension/content sniff)."""
