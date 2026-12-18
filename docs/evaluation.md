@@ -85,6 +85,11 @@ reported on held-out dev queries.** Mechanically:
   (pinned by a test that fails if dev qrels are read during a sweep).
 - Parameter values tuned on train are then applied unchanged to dev;
   the report says which config produced which numbers.
+- Implementation: `atlas.evaluation.sweep.run_sweep` resolves its inputs
+  through `load_split(benchmark_dir, split)` — only
+  `queries_<split>.jsonl` / `qrels_<split>.jsonl` are ever opened. The
+  test `test_sweep_on_train_never_reads_dev_qrels` places a poisoned dev
+  split next to a train copy and proves the sweep cells are unchanged.
 
 ## 4. Reports
 
