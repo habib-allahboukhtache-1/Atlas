@@ -42,7 +42,9 @@ migrate-down:
 	$(VENV)/Scripts/alembic.exe downgrade base
 
 eval:
-	@echo "Evaluation runner arrives in Phase 5 (see docs/PLAN.md)."
+	$(PYTHON) scripts/download_benchmark.py
+	$(PYTHON) scripts/build_scifact_benchmark.py
+	$(PYTHON) scripts/run_phase5_baseline.py
 
 bench:
 	@echo "Benchmark harness arrives in Phase 10 (see docs/PLAN.md)."

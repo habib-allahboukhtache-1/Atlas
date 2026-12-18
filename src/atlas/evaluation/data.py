@@ -37,6 +37,8 @@ __all__ = [
     "load_queries",
     "load_runs",
     "qrels_by_query",
+    "write_qrels",
+    "write_queries",
     "write_runs",
 ]
 
@@ -135,6 +137,28 @@ def qrels_by_query(qrels: Iterable[QrelRecord]) -> dict[str, dict[str, int]]:
     for qrel in qrels:
         grouped.setdefault(qrel.query_id, {})[qrel.doc_id] = qrel.relevance
     return grouped
+
+
+def write_queries(path: Path, queries: Iterable[QueryRecord]) -> None:
+    """Write query records as JSONL in the given order (parent mkdir'd)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        for query in queries:
+            payload: Mapping[str, object] = {"query_id": query.query_id, "text": query.text}
+            handle.write(json.dumps(payload, sort_keys=True) + "\n")
+
+
+def write_qrels(path: Path, qrels: Iterable[QrelRecord]) -> None:
+    """Write relevance judgments as JSONL in the given order (parent mkdir'd)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        for qrel in qrels:
+            payload: Mapping[str, object] = {
+                "query_id": qrel.query_id,
+                "doc_id": qrel.doc_id,
+                "relevance": qrel.relevance,
+            }
+            handle.write(json.dumps(payload, sort_keys=True) + "\n")
 
 
 def write_runs(path: Path, runs: Iterable[RunRecord]) -> None:

@@ -78,6 +78,44 @@ def test_numeric_id_normalized_to_string() -> None:
     assert items[0].canonical_source == "scifact://3127348"
 
 
+def test_official_release_schema_doc_id_and_abstract_list() -> None:
+    # The official SciFact data.tar.gz corpus.jsonl uses doc_id (int) and
+    # abstract (list of strings) instead of _id/text. Same loader, same
+    # canonical_source scheme, so qrels join by construction.
+    record = {
+        "doc_id": 4983,
+        "title": "Microstructural development",
+        "abstract": ["first abstract part", "second abstract part"],
+        "structured": False,
+    }
+    items = load(json.dumps(record))
+    assert items[0].canonical_source == "scifact://4983"
+    assert items[0].loaded.title == "Microstructural development"
+    assert items[0].loaded.body == "first abstract part second abstract part"
+
+
+def test_official_release_schema_string_abstract() -> None:
+    record = {"doc_id": 7, "abstract": "single string abstract"}
+    items = load(json.dumps(record))
+    assert items[0].loaded.body == "single string abstract"
+
+
+def test_id_and_body_missing_either_way_raises() -> None:
+    with pytest.raises(ExtractionError, match="_id"):
+        load(json.dumps({"title": "T", "abstract": "body"}))
+    with pytest.raises(ExtractionError, match="text"):
+        load(json.dumps({"doc_id": 1, "title": "T"}))
+    # An empty abstract list carries no body: fail loudly, never skip.
+    with pytest.raises(ExtractionError, match="abstract"):
+        load(json.dumps({"doc_id": 1, "abstract": []}))
+
+
+def test_id_field_precedence_is_underscore_id() -> None:
+    record = {"_id": "9", "doc_id": 8, "text": "t"}
+    items = load(json.dumps(record))
+    assert items[0].canonical_source == "scifact://9"
+
+
 def test_can_load_and_kind() -> None:
     loader = SciFactLoader()
     assert loader.content_kind is ContentKind.JSONL

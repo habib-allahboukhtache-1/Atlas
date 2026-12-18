@@ -1,13 +1,24 @@
 """SciFact benchmark JSONL loader (Phase 1, ADR 002 / ADR 006).
 
-SciFact corpus format (one JSON object per line)::
+SciFact corpus format (one JSON object per line). Two shapes are
+accepted, both mapping to the same canonical source scheme:
 
-    {"_id": "3127348", "title": "...", "text": "...",
-     "metadata": {"venue": "...", "authors": ["..."]}}
+- BEIR-style::
+
+      {"_id": "3127348", "title": "...", "text": "...",
+       "metadata": {"venue": "...", "authors": ["..."]}}
+
+- Official SciFact release (data.tar.gz)::
+
+      {"doc_id": 3127348, "title": "...", "abstract": ["...", "..."],
+       "structured": false}
 
 Rules:
 - One ``RawItem`` per line; ``canonical_source`` is ``scifact://<id>`` so
   re-importing the same dataset is idempotent by construction.
+- The id is ``_id`` if present, else ``doc_id``; the body is ``text`` if
+  present and non-empty, else ``abstract`` (a string, or a list of
+  strings joined with spaces).
 - Title policy (ADR 006): the dataset's explicit ``title`` field, else None.
 - ``metadata.authors`` becomes ``author`` (comma-joined); ``metadata.venue``
   is not mapped in v1 (parking lot: richer benchmark metadata).
@@ -30,6 +41,20 @@ JSONL_EXTENSIONS: Final[frozenset[str]] = frozenset({".jsonl"})
 
 SOURCE_PREFIX: Final = "scifact://"
 SOURCE_SYSTEM: Final = "scifact"
+
+
+def _extract_body(record: dict[str, object]) -> str | None:
+    """Body text from ``text``, else ``abstract`` (string or list of strings)."""
+    text = record.get("text")
+    if isinstance(text, str) and text:
+        return text
+    abstract = record.get("abstract")
+    if isinstance(abstract, str):
+        return abstract
+    if isinstance(abstract, list) and all(isinstance(part, str) for part in abstract):
+        joined = " ".join(part for part in abstract if part)
+        return joined if joined else None
+    return None
 
 
 class SciFactLoader:
@@ -59,11 +84,13 @@ class SciFactLoader:
         if not isinstance(record, dict):
             raise ExtractionError(f"{path}:{lineno}: expected a JSON object")
         doc_id = record.get("_id")
-        body = record.get("text")
-        if not isinstance(doc_id, (str, int)) or doc_id == "":
-            raise ExtractionError(f"{path}:{lineno}: missing or invalid '_id'")
-        if not isinstance(body, str):
-            raise ExtractionError(f"{path}:{lineno}: missing or invalid 'text'")
+        if doc_id is None:
+            doc_id = record.get("doc_id")
+        if not isinstance(doc_id, (str, int)) or isinstance(doc_id, bool) or doc_id == "":
+            raise ExtractionError(f"{path}:{lineno}: missing or invalid '_id'/'doc_id'")
+        body = _extract_body(record)
+        if not body:
+            raise ExtractionError(f"{path}:{lineno}: missing or invalid 'text'/'abstract'")
 
         title_raw = record.get("title")
         title = title_raw if isinstance(title_raw, str) and title_raw else None
