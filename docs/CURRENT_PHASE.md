@@ -22,8 +22,9 @@ snapshot-proof behavior on tricky strings.
   - [x] HTML cleaning (strip tags/entities from leftover markup) (chunk 4,
         commit `728cab3`; reuses the Phase 1 stdlib extractor)
   - [x] Boilerplate removal (conservative line heuristics) (chunk 4)
-  - [ ] Language detection (stdlib heuristics: script + function words)
-  - [ ] Sentence and heading segmentation
+  - [x] Language detection (stdlib heuristics: script + function words)
+        (chunk 5, commit `99ffc94`; label + confidence, ties -> `und`)
+  - [x] Sentence and heading segmentation (chunk 5)
   - [x] Tokenization (stdlib `re`, Unicode-aware, documented word policy) (chunk 2)
   - [x] Lowercasing (chunk 2)
   - [x] Stop-word handling (hand-rolled per-language lists) (chunk 2)
