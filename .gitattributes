@@ -1,0 +1,9 @@
+# Text files: normalize to LF in the repo.
+* text=auto
+
+# Binary files must never be touched by line-ending conversion.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.gz binary
+*.zip binary
