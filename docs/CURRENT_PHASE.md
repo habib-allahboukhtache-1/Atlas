@@ -38,7 +38,10 @@ index directory with checksums, and a small read API (`get_postings`,
 ## Tasks
 
 - [ ] `docs/index-format.md` + ADR 008 committed before any code.
-- [ ] VByte codec + delta encoding, seeded property-based round trips.
+- [x] VByte codec + delta encoding, seeded property-based round trips.
+      (Chunk 1; 24 tests incl. hand-computed byte strings and fixed-seed
+      property tests. Spec § 2 prose corrected to match its own worked
+      example: LSB-group-first emission, the Lucene VInt convention.)
 - [ ] Analyzer position-gap switch (ADR 008) with updated tests.
 - [ ] In-memory builder: term → postings (doc, tf, positions, field) with
       per-field lengths; **reference example matched exactly** (postings,

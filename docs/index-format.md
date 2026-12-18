@@ -153,10 +153,11 @@ The workhorse compressor (stdlib only, no external codecs):
 - A value is split into 7-bit groups, **least-significant group first**.
 - Each group is emitted in one byte; the **high bit is the continuation
   flag**: `1` = more groups follow, `0` = last group.
-- Emitted byte order is therefore most-significant group first (big-endian
-  within the value), continuation bit on all but the last byte.
+- Byte order is least-significant group first (the Lucene VInt
+  convention); decoding accumulates `value |= group << (7 * i)`.
 - Example: `300` = `0b1_0010_1100` → groups (LSB first) `0101100`,
-  `0000010` → bytes `0b1010_1100` (`0xAC`), `0b0000_0010` (`0x02`).
+  `0000010` → bytes `0b1010_1100` (`0xAC`, continuation set),
+  `0b0000_0010` (`0x02`, last).
 - Values ≥ 2^32 are out of spec (counts are u32).
 - Max useful width: a u64 needs 10 bytes; in practice deltas are 1–3 bytes.
 
