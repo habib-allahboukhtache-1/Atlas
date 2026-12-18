@@ -54,17 +54,35 @@ is closed by construction. The reference example is reproduced by a named
 - `Stemmer` is a `Protocol` (`stem(word) -> str`). Production implementation:
   our own Porter stemmer (M. F. Porter, "An algorithm for suffix stripping",
   1980), implemented directly from the published rule set.
+- **Canonical-semantics decision (chunk 3, 2026-12-18):** we port the
+  author's own reference encoding (the canonical ANSI-C implementation
+  distributed from tartarus.org) rather than the bare 1980 paper text.
+  The two differ at three points the reference marks `--DEPARTURE--`:
+  1. A length guard skips 1- and 2-letter words (the paper text is
+     undefined there — it would read before the first letter).
+  2. `bli→ble` replaces the paper's narrower `abli→able`.
+  3. An extra `logi→log` rule (step 2) is added.
+  We adopt the canonical semantics because it is the version Porter himself
+  validates, and because the official 23,531-word sample vocabulary pins it:
+  our Python port reproduces all 23,531 official outputs exactly (0
+  mismatches; evidence in `docs/CURRENT_PHASE.md`), and the compiled C
+  reference does the same.
 - **Rejected alternatives:**
   - `snowballstemmer` (Porter2/Snowball): correct and small, but adds a
     dependency for behavior we can own and test; also changes results vs.
     classic Porter. Rejected per rules 1/6; revisit only with a new ADR.
   - `nltk`: heavyweight, brings corpora and downloads. Rejected.
-- Validation: tests pin the canonical published example pairs
-  (`caresses→caress`, `fed→feed`, `agreed→agree`, `ponies→poni`,
-  `cats→cat`, `connected→connect`, …) — reference values from the algorithm
-  specification, never invented.
+- Validation: tests pin official outputs (`caresses→caress`, `fed→feed`,
+  `agreed→agre`, `ponies→poni`, `cats→cat`, `connected→connect`, …) —
+  reference values from the author's vocabulary/output files and the
+  reference implementation itself, never invented. Note `agreed→agre`, not
+  `agree`: "agree" is only the intermediate state after step 1b; step 5a
+  then removes the final `e` (m=1, not CVC). This corrects an earlier draft
+  of this ADR, which quoted the intermediate state as the final stem.
 - Only the English stemmer exists in v2; other languages pass through
   unstemmed (documented; multilingual stemmers are post-v1.0 parking lot).
+  Scope contract: only pure-ASCII-letter tokens are stemmed; digits,
+  hyphens, apostrophes, and non-Latin scripts pass through unchanged.
 
 ### Stop words: hand-rolled per-language lists
 Small curated lists (English ~150 words; minimal fr/de/es seeds), stored as

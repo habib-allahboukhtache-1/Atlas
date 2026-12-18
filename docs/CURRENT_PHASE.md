@@ -12,20 +12,22 @@ analyzer shared by indexing and querying, near-duplicate detection, and
 snapshot-proof behavior on tricky strings.
 
 ## Tasks
-- [ ] `Token` / `TokenStream` model: token text, 0-based position in the
+- [x] `Token` / `TokenStream` model: token text, 0-based position in the
       final stream, character `start`/`end` offsets in the normalized text.
+      (Chunk 1, commit `cb1d488`; 16 reference tests green.)
 - [ ] Analyzer concept: a named bundle of `AnalysisStep`s; the indexing
       analyzer and the query analyzer are the *same* bundle (mismatch test).
 - [ ] Steps, each a small composable module:
-  - Unicode normalization (NFKC, stdlib `unicodedata`)
-  - HTML cleaning (strip tags/entities from leftover markup)
-  - Boilerplate removal (conservative line heuristics)
-  - Language detection (stdlib heuristics: script + function words)
-  - Sentence and heading segmentation
-  - Tokenization (stdlib `re`, Unicode-aware, documented word policy)
-  - Lowercasing
-  - Stop-word handling (hand-rolled per-language lists)
-  - Stemming: from-scratch Porter (1980) behind a `Stemmer` interface
+  - [x] Unicode normalization (NFKC, stdlib `unicodedata`) (chunk 2)
+  - [ ] HTML cleaning (strip tags/entities from leftover markup)
+  - [ ] Boilerplate removal (conservative line heuristics)
+  - [ ] Language detection (stdlib heuristics: script + function words)
+  - [ ] Sentence and heading segmentation
+  - [x] Tokenization (stdlib `re`, Unicode-aware, documented word policy) (chunk 2)
+  - [x] Lowercasing (chunk 2)
+  - [x] Stop-word handling (hand-rolled per-language lists) (chunk 2)
+  - [x] Stemming: from-scratch Porter (1980) behind a `Stemmer` interface
+        (chunk 3, commit pending — see evidence below)
 - [ ] Near-duplicate detection: from-scratch MinHash + LSH banding over
       token shingles; deterministic; duplicate pairs reported.
 - [ ] Determinism: same input → byte-identical output (tested).
@@ -43,6 +45,31 @@ snapshot-proof behavior on tricky strings.
 - `langdetect`/fasttext evaluation → parking lot; stdlib heuristics first.
 - CSS-aware boilerplate removal → parking lot (already listed from Phase 1).
 - Duplicate-serving APIs over stored fingerprints → Phase 6.
+
+## Progress Evidence
+
+### Chunk 3 — Porter stemmer (from scratch)
+- Implementation: `src/atlas/analysis/stem.py` (`_Porter` rule engine,
+  `PorterStemmer` facade); `Stemmer` protocol added to `steps.py`.
+- Reference data: the author's canonical reference assets from
+  tartarus.org (`c.txt`, `voc.txt`, `output.txt` — 23,531 words) were
+  downloaded to a local scratch dir; the ANSI-C reference was compiled with
+  gcc and itself reproduces `output.txt` with 0 mismatches.
+- **Port verification: our Python port reproduces all 23,531 official
+  outputs exactly — 0 mismatches** (run against `voc.txt`/`output.txt`).
+- Cross-check on rule DEPARTURE cases the vocabulary never exercises
+  (`*bli`/`*logi` words are absent from `voc.txt`): the port was diffed
+  against the compiled reference on 27 hand-picked words (including
+  `catalogi→catalog`, `prologi→prologi` measure guard, `semblabli→semblabl`,
+  `possibly→possibl`): 0 diffs.
+- Tests: `tests/test_analysis_stem.py` — official vocabulary pairs, paper
+  worked examples, canonical DEPARTURE points, non-English/short-word
+  pass-through contract, protocol conformance, determinism. Expected values
+  are official outputs or compiled-reference outputs, never invented.
+- ADR 007 updated: canonical-semantics decision recorded, including the
+  three `--DEPARTURE--` points and the corrected `agreed→agre` pair.
+- Quality gates: `ruff check` clean, `mypy` clean (52 files), `pytest`:
+  198 passed, 4 skipped (integration, DB not running).
 
 ## Exit Gate
 - [ ] 20+ snapshot tests on tricky strings pass.

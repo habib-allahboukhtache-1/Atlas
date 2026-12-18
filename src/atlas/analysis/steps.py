@@ -51,3 +51,21 @@ class TokenFilter(Protocol):
     def name(self) -> str: ...
 
     def keep(self, span: WordSpan) -> bool: ...
+
+
+@runtime_checkable
+class Stemmer(Protocol):
+    """A deterministic ``str -> str`` morphological stemmer (ADR 007).
+
+    Stemming is the one filter that rewrites a span's text, so it sits
+    apart from ``TokenFilter``: a stemmer maps a word to its stem and
+    never drops it. Implementations must be pure functions of the input
+    (no global state, no locale) and are expected to receive already
+    lowercased tokens; the v2 English stemmer stems ASCII-alpha words
+    only and passes everything else through unchanged.
+    """
+
+    @property
+    def name(self) -> str: ...
+
+    def stem(self, word: str) -> str: ...
