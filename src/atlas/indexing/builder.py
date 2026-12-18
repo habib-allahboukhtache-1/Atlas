@@ -104,6 +104,10 @@ class IndexBuilder:
         """Number of live documents (post-delete, post-replace)."""
         return len(self._lengths)
 
+    def document_ids(self) -> list[uuid.UUID]:
+        """Live document IDs, sorted by UUID (= segment ordinal order)."""
+        return sorted(self._lengths)
+
     def terms(self, field: str) -> Iterable[str]:
         """All terms indexed for ``field`` (sorted)."""
         self._check_field(field)

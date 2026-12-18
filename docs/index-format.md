@@ -45,13 +45,16 @@ byte from offset 0 to the end of the stats section**.
 Section IDs (v1): `0x01` documents, `0x02` terms, `0x03` postings,
 `0x04` stats.
 
-### 1.1 Header
+### 1.1 Header (13 bytes)
 
 | Field   | Type  | Value                          |
 | ------- | ----- | ------------------------------ |
-| magic   | 8 B   | `b"ATLSEGIDX"`                 |
+| magic   | 9 B   | `b"ATLSEGIDX"`                 |
 | version | u16   | `1`                            |
 | flags   | u16   | `0` (reserved; bit0 unused)    |
+
+(Correction during chunk 4: the magic literal is 9 bytes, not 8 as first
+written; the header is 13 bytes. Nothing shipped against the old text.)
 
 ### 1.2 Documents section
 

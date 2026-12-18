@@ -82,12 +82,21 @@ def encode_delta_vbyte(values: Sequence[int]) -> bytes:
 
 
 def decode_delta_vbyte(data: bytes, count: int) -> list[int]:
-    """Decode ``count`` delta-VByte values back to absolute ones."""
+    """Decode ``count`` delta-VByte values back to absolute ones (from 0)."""
+    values, _ = decode_delta_vbyte_stream(data, 0, count)
+    return values
+
+
+def decode_delta_vbyte_stream(data: bytes, offset: int, count: int) -> tuple[list[int], int]:
+    """Decode ``count`` delta-VByte values starting at ``offset``.
+
+    Returns the absolute values and the offset just past the last one, so
+    callers can keep reading a larger stream (postings blocks).
+    """
     values: list[int] = []
-    offset = 0
     previous = 0
     for index in range(count):
         delta, offset = decode_vbyte(data, offset)
         previous = delta if index == 0 else previous + delta
         values.append(previous)
-    return values
+    return values, offset

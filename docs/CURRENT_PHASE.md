@@ -52,8 +52,14 @@ index directory with checksums, and a small read API (`get_postings`,
       13 postings rows, df, lengths 3/3/4/3/4, avgdl 3.4 from
       `docs/reference-example.md`; plus field separation, gap survival,
       re-add replacement, tombstone deletes, UUID ordering.)
-- [ ] Immutable segment writer/reader: encode/decode round trip, checksum
-      catches flipped bytes, interrupted write leaves the index valid.
+- [x] Immutable segment writer/reader: encode/decode round trip, checksum
+      catches flipped bytes. (Chunk 4: 19 tests — section walk in spec
+      order, unknown sections skipped, full round trip of postings/terms/
+      lengths/stats/multi-field/gapped positions, flipped-byte and
+      truncation corruption caught, dense-ordinal compression bound
+      verified against real byte counts. Spec corrected: magic literal
+      `ATLSEGIDX` is 9 bytes, header 13. Interrupted-write validity lands
+      with the manifest commits in chunk 6.)
 - [ ] Multi-segment index: add, delete via tombstones, merge (merging two
       segments == one segment built from all documents; delete-then-merge
       removes the document everywhere), search reads across segments,
