@@ -149,4 +149,26 @@ def test_stream_is_a_plain_tuple_subclass() -> None:
     stream = index_analyzer().analyze("the cats")
     assert isinstance(stream, TokenStream)
     assert isinstance(stream, tuple)
-    assert stream.terms() == [("cat", 0)]
+    # ADR 008: positions are minted BEFORE stop-word removal, so the
+    # dropped 'the' leaves position 0 empty and 'cat' keeps position 1.
+    assert stream.terms() == [("cat", 1)]
+
+
+# --- position gaps (ADR 008) ----------------------------------------------------
+
+
+def test_standard_analyzer_keeps_position_gaps_for_stop_words() -> None:
+    # 'the'(0) and 'on'(2) are dropped; surviving tokens keep their
+    # pre-filter numbers: cat@1, sat@3.
+    assert index_analyzer().analyze("The cat on sat").terms() == [
+        ("cat", 1),
+        ("sat", 3),
+    ]
+
+
+def test_reference_bundle_still_uses_compact_positions() -> None:
+    # The reference convention (post-removal numbering) is pinned by
+    # equality with the monolithic reference analyzer.
+    stream = get_analyzer("reference").analyze("The cat on sat")
+    assert stream.terms() == [("cat", 0), ("sat", 1)]
+    assert stream == reference_analyze("The cat on sat")

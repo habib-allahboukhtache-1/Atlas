@@ -8,9 +8,10 @@ deterministic transformation ``str -> TokenStream`` (ADR 007):
 2. ``tokenizer``    - cuts the cleaned text into ``WordSpan``s;
 3. ``filters``      - drop spans (stop words);
 4. ``stemmer``      - optional rewrite of surviving span texts;
-5. positions        - minted last, 0-based over the final stream (the
-   ``docs/reference-example.md`` convention), so they always match what
-   the index stores.
+5. positions        - minted on the pre-filter stream (ADR 008), so
+   stop-word removal leaves gaps that keep Phase 4 phrases searchable;
+   the reference bundle opts into the compact ``reference-example.md``
+   convention instead.
 
 Character offsets travel with their spans and point into the text as the
 tokenizer saw it (after the text steps, before stemming), which keeps
@@ -44,13 +45,26 @@ REFERENCE_ANALYZER_NAME = "reference"
 
 @dataclass(frozen=True, slots=True)
 class Analyzer:
-    """A named, immutable bundle of analysis steps."""
+    """A named, immutable bundle of analysis steps.
+
+    ``compact_positions`` selects the position-numbering convention
+    (ADR 008):
+
+    - ``False`` (default, the standard bundle): positions are minted on
+      the *pre-filter* token stream, so stop-word removal leaves **gaps**.
+      Phrase queries in Phase 4 can then match sequences that span removed
+      stop words, and positions stay stable under stop-word-list changes.
+    - ``True`` (the reference bundle only): positions are compacted after
+      filtering, exactly the hand-computed convention of
+      ``docs/reference-example.md`` § 2 rule 5.
+    """
 
     name: str
     text_steps: tuple[TextStep, ...]
     tokenizer: Tokenizer
     filters: tuple[TokenFilter, ...] = ()
     stemmer: Stemmer | None = None
+    compact_positions: bool = False
 
     def analyze(self, text: str) -> TokenStream:
         """Run the full pipeline over ``text``; deterministic by contract."""
@@ -59,12 +73,23 @@ class Analyzer:
             current = step.apply(current)
 
         spans = self.tokenizer.tokenize(current)
-        kept = [span for span in spans if all(f.keep(span) for f in self.filters)]
+        # Positions are minted before filtering unless the bundle opts into
+        # the compact reference convention (ADR 008).
+        kept = [
+            (position, span)
+            for position, span in enumerate(spans)
+            if all(f.keep(span) for f in self.filters)
+        ]
+        if self.compact_positions:
+            kept = [(index, span) for index, (_, span) in enumerate(kept)]
         if self.stemmer is not None:
-            kept = [replace(span, text=self.stemmer.stem(span.text)) for span in kept]
+            kept = [
+                (position, replace(span, text=self.stemmer.stem(span.text)))
+                for position, span in kept
+            ]
         tokens = [
             Token(text=span.text, position=position, start=span.start, end=span.end)
-            for position, span in enumerate(kept)
+            for position, span in kept
         ]
         return TokenStream(tokens)
 

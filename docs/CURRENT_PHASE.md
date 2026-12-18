@@ -42,7 +42,10 @@ index directory with checksums, and a small read API (`get_postings`,
       (Chunk 1; 24 tests incl. hand-computed byte strings and fixed-seed
       property tests. Spec § 2 prose corrected to match its own worked
       example: LSB-group-first emission, the Lucene VInt convention.)
-- [ ] Analyzer position-gap switch (ADR 008) with updated tests.
+- [x] Analyzer position-gap switch (ADR 008) with updated tests.
+      (Chunk 2: `Analyzer.compact_positions` flag — standard bundle
+      numbers positions pre-filter (gaps kept), reference bundle opts into
+      the compact reference-example convention.)
 - [ ] In-memory builder: term → postings (doc, tf, positions, field) with
       per-field lengths; **reference example matched exactly** (postings,
       tf, df, positions, field lengths, avgdl).

@@ -95,4 +95,7 @@ def build_reference_analyzer() -> Analyzer:
         tokenizer=_WhitespaceTokenizer(),
         filters=(_ReferenceStopwordFilter(),),
         stemmer=None,
+        # The reference example numbers positions after stop-word removal
+        # (docs/reference-example.md § 2 rule 5); ADR 008 keeps that.
+        compact_positions=True,
     )

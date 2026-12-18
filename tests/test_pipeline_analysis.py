@@ -72,13 +72,15 @@ def test_tokens_sidecar_is_written_on_create(pipeline: IngestionPipeline, tmp_pa
     assert stream == index_analyzer().analyze(body)
 
 
-def test_token_positions_are_dense_and_zero_based(
-    pipeline: IngestionPipeline, tmp_path: Path
-) -> None:
+def test_token_positions_are_gap_preserving(pipeline: IngestionPipeline, tmp_path: Path) -> None:
     path = ingest_one(pipeline, tmp_path)
     doc_id = make_document_id(str(path))
     stream = pipeline._content.load_tokens(doc_id)
-    assert [token.position for token in stream] == list(range(len(stream)))
+    # ADR 008: positions come from the pre-stop-word stream, so they are
+    # strictly increasing but NOT dense - dropped stop words leave gaps.
+    positions = [token.position for token in stream]
+    assert positions == sorted(set(positions))
+    assert min(positions) >= 0
     # Stop words and markup never reach the index: 'the' is gone.
     texts = stream.texts
     assert "the" not in texts
