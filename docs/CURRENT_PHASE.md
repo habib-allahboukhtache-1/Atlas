@@ -79,9 +79,10 @@ exactly to the final score; and one clean retrieval interface
       to the score (tested); `search(index, query, method, params, k)`
       returning ranked results with optional explanations; all four
       methods end-to-end.
-- [ ] **Stretch — WAND** (only if everything above is done and green):
+- [x] **Stretch — WAND** (only if everything above is done and green):
       dynamic pruning top-K with a test proving identical top-K results to
-      exhaustive scoring; otherwise it stays parked.
+      exhaustive scoring; otherwise it stays parked. Condition met
+      (chunks 1-4 committed and green), so it was implemented.
 - [ ] **Gate docs**: `docs/how-it-works/phase-4-retrieval-and-ranking.md`
       (plain language + 3 questions), CHANGELOG entry, exit-gate evidence
       with real command output, CI green, propose tag `phase-4`.
@@ -191,6 +192,29 @@ exactly to the final score; and one clean retrieval interface
   by the heap-vs-sort test.
 - `pytest`: **562 passed + 4 skipped**; `ruff check` + `format` clean
   (94 files); `mypy --strict` clean (94 files).
+
+### Stretch — WAND dynamic pruning
+
+- `src/atlas/retrieval/wand.py`: classic WAND (Broder et al. 2003) over
+  conjunctive unweighted BM25 — per-term upper bounds
+  `U = idf * S(tf_max, B_min)` from the term's own postings, pivot walk
+  over chunk-2 owned skip-aware cursors, `skip_to` for lagging cursors,
+  exact `bm25_component` scoring at complete pivots, `fsum` in pair
+  order (bit-identical to `BM25Ranker.score_all`). Pruning is exact:
+  only documents whose upper-bound prefix is strictly below the k-th
+  best score are dropped, so ties at the threshold survive for the
+  UUID tie-break. Incomplete pivots advance past the document (a
+  conjunctive candidate cannot form there) — the fix that prevents an
+  infinite pivot loop. Scope v1: explicit (field, term) pairs, no
+  signals; wiring under `search()` parked.
+- `tests/test_retrieval_wand.py`: **38 tests** — identity with
+  exhaustive scoring (same docs, same order, bit-identical scores) on
+  the seeded 60-doc multi-field corpus (two commits, shadow re-add,
+  tombstone) over 5 pair sets x 5 k values, custom k1/b, the reference
+  corpus (cat AND and -> D3 alone), missing pair -> empty, duplicate
+  pairs deduplicated, k <= 0 raises.
+- `pytest`: **600 passed + 4 skipped**; `ruff check` + `format` clean
+  (96 files); `mypy --strict` clean (96 files).
 
 ## Exit Gate
 
