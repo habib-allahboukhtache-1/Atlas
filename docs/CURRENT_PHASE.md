@@ -139,7 +139,7 @@ skip-without-cleaned-content, batch-size → segment-count control, policy
 merge, wipe + idempotence with on-disk segment-dir count, CLI end-to-end
 via `atlas rebuild-index`). ADR 009. Gates: 392 passed, ruff/mypy clean.
 
-**Chunk 7** (this commit): real compression measurements. See the
+**Chunk 7** (`08e90fa`): real compression measurements. See the
 compression task above for the run table; `docs/how-it-works/
 phase-3-index-core.md` records the same numbers with their exact commands.
 Gates: 398 passed + 4 skipped (integration), ruff/mypy clean.
@@ -168,5 +168,6 @@ Gates: 398 passed + 4 skipped (integration), ruff/mypy clean.
 - [x] All tests pass; `ruff` and `mypy --strict` clean.
       (398 passed + 4 skipped (PostgreSQL integration, need Docker);
       `ruff check` + `ruff format --check` + `mypy` clean on 2026-12-18.)
-- [ ] CI green on the final push; evidence recorded here.
-      (Pending: run id recorded after the final push.)
+- [x] CI green on the final push; evidence recorded here.
+      (Run 50327851716 on `08e90fa` — conclusion `success`, 2026-12-18.
+      Chunk 5 (`50318439302`) and chunk 6 (`50320359083`) runs also green.)
