@@ -30,20 +30,25 @@ snapshot-proof behavior on tricky strings.
   - [x] Lowercasing (chunk 2)
   - [x] Stop-word handling (hand-rolled per-language lists) (chunk 2)
   - [x] Stemming: from-scratch Porter (1980) behind a `Stemmer` interface
-        (chunk 3, commit pending — see evidence below)
-- [ ] Near-duplicate detection: from-scratch MinHash + LSH banding over
+        (chunk 3, commit `a63aa58` — see evidence below)
+- [x] Near-duplicate detection: from-scratch MinHash + LSH banding over
       token shingles; deterministic; duplicate pairs reported.
+      (Chunk 7, commit `37444f2`.)
 - [x] Determinism: same input → byte-identical output (tested). (Chunk 6.)
-- [ ] Reference test: tokenize the 5 documents of `docs/reference-example.md`
+- [x] Reference test: tokenize the 5 documents of `docs/reference-example.md`
       with the reference analyzer configuration and match the hand-computed
-      token streams and positions exactly.
+      token streams and positions exactly. (Chunk 1, commit `cb1d488`:
+      17 tokens, avgdl 3.4, D1 offsets verified.)
 - [x] Exit-gate snapshots: 20+ tricky strings (URLs, emails, hyphens,
       apostrophes, accents, numbers, code snippets) pinned as literal
       expected token lists — no snapshot framework dependency.
       (Chunk 6: 24 strings in `tests/test_analysis_analyzer.py`, stems
       cross-checked against the compiled canonical Porter reference.)
-- [ ] Wire analysis into ingestion: analyzed per-field token streams saved
-      beside cleaned content (Phase 3 consumes them).
+- [x] Wire analysis into ingestion: analyzed per-field token streams saved
+      beside cleaned content (Phase 3 consumes them). (Chunk 8: JSON
+      sidecar `<doc_id>.tokens.json` written by `ContentStore.save_tokens`,
+      produced by the standard analyzer; language detection fills the
+      document's `language` field when a loader did not provide one.)
 
 ## Out of scope (parking lot)
 - Snowball/Porter2 variants, multilingual stemmers → post-v1.0 (parking lot).

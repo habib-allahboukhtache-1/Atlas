@@ -1,14 +1,21 @@
-"""The ingestion pipeline (Phase 1).
+"""The ingestion pipeline (Phase 1, extended with Phase 2 analysis).
 
 Flow for every input file::
 
     read bytes -> pick loader -> extract -> hash raw bytes
               -> persist raw (sacred, first) -> idempotent metadata upsert
-              -> persist cleaned content only when something changed
+              -> persist cleaned content + analyzed tokens
+                 only when something changed
 
 The pipeline is the only place that knows about store + content store +
 loaders together; each piece stays independently testable. Loaders and the
 store are injected, so tests run on SQLite/tmp directories without Docker.
+
+Phase 2 additions: every extracted document's cleaned body is analyzed by
+the standard analyzer (the *same* bundle the query side will use, ADR 007)
+and the token stream is persisted as a JSON sidecar next to the cleaned
+text; the document's ``language`` field is filled by detection when the
+loader did not provide one.
 """
 
 from __future__ import annotations
@@ -17,6 +24,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from atlas.analysis.analyzer import Analyzer, index_analyzer
+from atlas.analysis.language import detect_language
 from atlas.ingestion.hashing import content_hash
 from atlas.ingestion.loaders.base import ExtractionError
 from atlas.ingestion.models import (
@@ -99,10 +108,12 @@ class IngestionPipeline:
         store: DocumentStore,
         content_store: ContentStore,
         loaders: list[Loader],
+        analyzer: Analyzer | None = None,
     ) -> None:
         self._store = store
         self._content = content_store
         self._loaders = loaders
+        self._analyzer = analyzer if analyzer is not None else index_analyzer()
 
     def ingest_path(self, path: Path) -> IngestReport:
         """Ingest one file (may yield several documents, e.g. JSONL)."""
@@ -142,6 +153,10 @@ class IngestionPipeline:
         self._content.save_raw(doc_id, item.raw)
 
         loaded = item.loaded
+        # Phase 2: fill the language field when the loader did not know it.
+        language = loaded.language
+        if language is None and loaded.body.strip():
+            language = detect_language(loaded.body).language
         doc = Document(
             id=doc_id,
             canonical_source=item.canonical_source,
@@ -149,7 +164,7 @@ class IngestionPipeline:
             description=loaded.description,
             body=loaded.body,
             headings=loaded.headings,
-            language=loaded.language,
+            language=language,
             published_at=loaded.published_at,
             author=loaded.author,
             source_system=loader.source_system,
@@ -160,6 +175,9 @@ class IngestionPipeline:
         result = self._store.upsert(doc)
         if result is not UpsertResult.UNCHANGED:
             self._content.save_cleaned(doc_id, loaded.body, loaded.headings)
+            # Phase 2: persist the analyzed token stream beside the cleaned
+            # text, produced by the very bundle the query side uses.
+            self._content.save_tokens(doc_id, self._analyzer.analyze(loaded.body))
         return ItemResult(item.canonical_source, IngestStatus(result.value))
 
     def _record_failure(self, path: Path, raw: bytes, detail: str) -> IngestReport:
