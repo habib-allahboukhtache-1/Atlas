@@ -15,8 +15,9 @@ snapshot-proof behavior on tricky strings.
 - [x] `Token` / `TokenStream` model: token text, 0-based position in the
       final stream, character `start`/`end` offsets in the normalized text.
       (Chunk 1, commit `cb1d488`; 16 reference tests green.)
-- [ ] Analyzer concept: a named bundle of `AnalysisStep`s; the indexing
-      analyzer and the query analyzer are the *same* bundle (mismatch test).
+- [x] Analyzer concept: a named bundle of `AnalysisStep`s; the indexing
+      analyzer and the query analyzer are the *same* bundle (mismatch
+      test). (Chunk 6, commit `c3d37d9`.)
 - [ ] Steps, each a small composable module:
   - [x] Unicode normalization (NFKC, stdlib `unicodedata`) (chunk 2)
   - [x] HTML cleaning (strip tags/entities from leftover markup) (chunk 4,
@@ -32,13 +33,15 @@ snapshot-proof behavior on tricky strings.
         (chunk 3, commit pending — see evidence below)
 - [ ] Near-duplicate detection: from-scratch MinHash + LSH banding over
       token shingles; deterministic; duplicate pairs reported.
-- [ ] Determinism: same input → byte-identical output (tested).
+- [x] Determinism: same input → byte-identical output (tested). (Chunk 6.)
 - [ ] Reference test: tokenize the 5 documents of `docs/reference-example.md`
       with the reference analyzer configuration and match the hand-computed
       token streams and positions exactly.
-- [ ] Exit-gate snapshots: 20+ tricky strings (URLs, emails, hyphens,
+- [x] Exit-gate snapshots: 20+ tricky strings (URLs, emails, hyphens,
       apostrophes, accents, numbers, code snippets) pinned as literal
       expected token lists — no snapshot framework dependency.
+      (Chunk 6: 24 strings in `tests/test_analysis_analyzer.py`, stems
+      cross-checked against the compiled canonical Porter reference.)
 - [ ] Wire analysis into ingestion: analyzed per-field token streams saved
       beside cleaned content (Phase 3 consumes them).
 
