@@ -39,6 +39,9 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
   verified and recorded in SOURCES.md.
 - Full Robertson-Zaragoza BM25F as a sweepable method variant.
 - Cache-warm latency isolation (separate retrieval vs scoring timings).
+- A generic JSONL loader with a configurable source scheme (the fixture
+  benchmark currently borrows the Phase 1 SciFact-format loader, so its
+  ids read `scifact://fixture-NN`; cosmetic only).
 
 ## Phase 6: Search & API
 - Phonetic matching (Soundex / Metaphone) for name queries.

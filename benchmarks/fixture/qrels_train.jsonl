@@ -1,0 +1,15 @@
+{"query_id": "fixture-train-1", "doc_id": "scifact://fixture-02", "relevance": 2}
+{"query_id": "fixture-train-2", "doc_id": "scifact://fixture-03", "relevance": 2}
+{"query_id": "fixture-train-3", "doc_id": "scifact://fixture-04", "relevance": 2}
+{"query_id": "fixture-train-4", "doc_id": "scifact://fixture-08", "relevance": 2}
+{"query_id": "fixture-train-4", "doc_id": "scifact://fixture-25", "relevance": 1}
+{"query_id": "fixture-train-5", "doc_id": "scifact://fixture-09", "relevance": 2}
+{"query_id": "fixture-train-5", "doc_id": "scifact://fixture-06", "relevance": 1}
+{"query_id": "fixture-train-6", "doc_id": "scifact://fixture-11", "relevance": 2}
+{"query_id": "fixture-train-6", "doc_id": "scifact://fixture-13", "relevance": 1}
+{"query_id": "fixture-train-7", "doc_id": "scifact://fixture-14", "relevance": 2}
+{"query_id": "fixture-train-8", "doc_id": "scifact://fixture-15", "relevance": 2}
+{"query_id": "fixture-train-8", "doc_id": "scifact://fixture-13", "relevance": 1}
+{"query_id": "fixture-train-9", "doc_id": "scifact://fixture-17", "relevance": 2}
+{"query_id": "fixture-train-10", "doc_id": "scifact://fixture-18", "relevance": 2}
+{"query_id": "fixture-train-10", "doc_id": "scifact://fixture-16", "relevance": 1}

@@ -1,0 +1,11 @@
+{"query_id": "fixture-dev-1", "doc_id": "scifact://fixture-01", "relevance": 2}
+{"query_id": "fixture-dev-1", "doc_id": "scifact://fixture-03", "relevance": 1}
+{"query_id": "fixture-dev-2", "doc_id": "scifact://fixture-06", "relevance": 2}
+{"query_id": "fixture-dev-2", "doc_id": "scifact://fixture-09", "relevance": 1}
+{"query_id": "fixture-dev-3", "doc_id": "scifact://fixture-12", "relevance": 2}
+{"query_id": "fixture-dev-3", "doc_id": "scifact://fixture-11", "relevance": 1}
+{"query_id": "fixture-dev-3", "doc_id": "scifact://fixture-14", "relevance": 1}
+{"query_id": "fixture-dev-4", "doc_id": "scifact://fixture-16", "relevance": 2}
+{"query_id": "fixture-dev-4", "doc_id": "scifact://fixture-18", "relevance": 1}
+{"query_id": "fixture-dev-5", "doc_id": "scifact://fixture-07", "relevance": 2}
+{"query_id": "fixture-dev-6", "doc_id": "scifact://fixture-21", "relevance": 2}

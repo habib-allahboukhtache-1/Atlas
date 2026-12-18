@@ -59,6 +59,11 @@ the download scripts verify checksums before extracting.
 - **License**: part of the ATLAS repository (Apache 2.0 project license).
 - **Purpose**: CI quality regression (BM25 NDCG@10 floor) and fast local
   evaluation; SciFact-scale runs stay manual (`make eval`).
+- **Format note**: the corpus is SciFact-*format* JSONL ingested through
+  the Phase 1 loader, so document ids carry the loader's `scifact://`
+  scheme (`scifact://fixture-NN`) - that is the loader's naming, not the
+  SciFact dataset. Ids are stable across machines by construction
+  (uuid5 of the canonical source).
 
 ## Personal gold set (planned, Phase 6+)
 
