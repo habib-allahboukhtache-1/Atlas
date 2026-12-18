@@ -83,4 +83,8 @@ pytest (unit + integration)    -> 93 passed in 1.84s   (0 skipped; the 4
 
 ### 3. CI green on the final push
 
-- Pending: recorded after the final push of this phase (see below once known).
+- Final push `6719a98` ("fix: add .gitattributes..."), run 50195691846:
+  **success** in 45s.
+- CI log confirms `93 passed in 1.02s` — the 4 PostgreSQL integration tests
+  ran against the GitHub Actions `postgres:16-alpine` service container
+  (nothing skipped).
