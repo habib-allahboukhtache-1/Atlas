@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import pytest
 
+from atlas.analysis.reference import build_reference_analyzer
 from atlas.config import AtlasSettings, isolated_settings
+from atlas.indexing.index import Index
+from tests.test_indexing_builder import doc_uuid
 
 if TYPE_CHECKING:
+    import uuid
     from collections.abc import Iterator
+    from pathlib import Path
+
+    from atlas.analysis.tokens import TokenStream
 
 
 @dataclass(frozen=True)
@@ -62,3 +70,43 @@ def reference_corpus() -> ReferenceCorpus:
 def settings() -> Iterator[AtlasSettings]:
     """A default settings object, isolated from the developer environment."""
     yield isolated_settings()
+
+
+RANDOM_VIEW_WORDS = ["cat", "dog", "sat", "ran", "food", "water", "tree", "bird"]
+RANDOM_VIEW_FIELDS = ("title", "body", "url")
+
+
+@pytest.fixture
+def random_view(
+    tmp_path: Path,
+) -> tuple[Index, dict[str, dict[str, list[str]]]]:
+    """A seeded multi-field corpus with two commits, a re-add and a delete.
+
+    Returns the engine index plus the live view as plain token data
+    (label -> field -> analyzed tokens), which independent naive
+    implementations can score against.
+    """
+    rng = random.Random(20261218)
+    analyzer = build_reference_analyzer()
+    live: dict[str, dict[str, list[str]]] = {}
+    docs: list[tuple[uuid.UUID, dict[str, TokenStream]]] = []
+    labels = [f"doc{i:03d}" for i in range(60)]
+    for label in labels:
+        fields = {
+            field: analyzer.analyze(
+                " ".join(rng.choice(RANDOM_VIEW_WORDS) for _ in range(rng.randint(1, 8)))
+            )
+            for field in RANDOM_VIEW_FIELDS
+        }
+        live[label] = {field: stream.texts for field, stream in fields.items()}
+        docs.append((doc_uuid(label), fields))
+    index = Index(tmp_path / "index")
+    index.add_documents(docs[:30])
+    index.add_documents(docs[30:])
+    # Shadow doc010 with new content, then tombstone doc020.
+    new_body = analyzer.analyze("cat cat sat")
+    index.add_documents([(doc_uuid("doc010"), {"body": new_body})])
+    live["doc010"] = {"body": new_body.texts}
+    index.delete(doc_uuid("doc020"))
+    del live["doc020"]
+    return index, live

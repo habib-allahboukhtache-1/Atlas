@@ -110,3 +110,31 @@ match iff cost ≤ slop
 - **Negative**: cosine's exact norms cost O(vocabulary) scans per candidate
   in v1 (parked: norm caching); slop semantics differ from Lucene's
   (documented, parked alternative).
+
+## Correction note (chunk 3, appended 2026-12-18)
+
+Two arithmetic/wording errors found while pinning chunk-3 tests. The
+decisions themselves are unaffected; `docs/algorithms/tfidf.md` and
+`docs/algorithms/bm25.md` carry the corrected statements.
+
+1. **§ 1 cosine example is wrong.** `cos(D1, Q1) = 1/√3 ≈ 0.577350`
+   assumed D1's other terms (`sat`, `mat`) have `df = 3` like `cat`; they
+   have `df = 1` (`idf = ln 6`), so `‖D1‖ = sqrt(ln(8/3)² + 2·ln(6)²) =
+   2.717136`, not `0.980829·√3`. Correct value:
+   `cos(D1, Q1) = ln(8/3)/2.717136 ≈ 0.360979` (and `cos(D3, Q1) ≈
+   0.604879`). The decision — ADR 004 sum as default, cosine as the
+   explicit option — stands; the context paragraph's contrast
+   (0.980829 vs 0.577350) was illustrative of the *ambiguity*, not a
+   pinned value. The corrected hand values are pinned in
+   `tests/test_ranking_tfidf.py`.
+2. **§ 3 property wording is too strong.** "`bm25f` with `W_body = 1` and
+   all other weights 0 equals plain `bm25` on any corpus" is false when a
+   term occurs outside the body (plain `bm25` weights every field with 1;
+   the zeroed config weights them 0). Corrected properties, both pinned
+   by tests: uniform weights (`W_f = 1` for all fields) equal plain
+   `bm25` on any corpus; `W_body = 1` with all others 0 equals plain
+   `bm25` on body-qualified query terms.
+3. **Component scheme made explicit** (implied by § 1/§ 3, now stated):
+   TF-IDF and BM25 components are indexed by **(term, field)** pairs —
+   an unfielded query term scores in every field the document has it in,
+   with field-local `df`/`dl`/`avgdl` and the global `N`.

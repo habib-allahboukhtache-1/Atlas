@@ -66,7 +66,7 @@ exactly to the final score; and one clean retrieval interface
       gaps with the standard analyzer), skip-based AND == naive set
       intersection over seeded random corpora, cursor skip counters prove
       skips are used.
-- [ ] **Chunk 3 — TF-IDF + BM25 + BM25F** (`src/atlas/ranking/`,
+- [x] **Chunk 3 — TF-IDF + BM25 + BM25F** (`src/atlas/ranking/`,
       `docs/algorithms/tfidf.md`, `docs/algorithms/bm25.md`): exact
       formulas and normalization choices documented; reference § 5/§ 6
       scores matched to ±0.000001; k1/b configurable; BM25F field weights;
@@ -129,6 +129,37 @@ exactly to the final score; and one clean retrieval interface
 - `pytest`: **483 passed + 4 skipped** (integration needs Docker PG);
   `ruff check` + `ruff format --check` clean (81 files);
   `mypy --strict` clean (81 files).
+
+### Chunk 3 — TF-IDF + BM25 + BM25F
+
+- `src/atlas/ranking/`: `scoring.py` (`ScoringTerm`, `TermContribution`,
+  `DocumentScore` with `score = fsum(contributions)`, per-query
+  `PostingCache`), `tfidf.py` (ADR 004 sum default + `cosine=True` option
+  over exact (term, field) tf-idf vectors), `bm25.py` (ADR 004 verbatim,
+  `BM25Config(k1, b)`, field-local df/dl/avgdl, global N), `bm25f.py`
+  (typed `FieldWeights`, defaults 2.0/1.5/1.0/0.5/0.5, subclasses
+  `BM25Ranker`).
+- `tests/test_ranking_tfidf.py` + `test_ranking_bm25.py` +
+  `test_ranking_bm25f.py`: **37 tests** — reference § 5 (Q1
+  0.980829/0.980829/1.660688, Q2 2.772589) and § 6 (0.569127/0.569127/
+  0.728663, 2.032916) reproduced to ±1e-6; hand-pinned cosine values
+  (cos(D1,Q1) = 0.360979, cos(D3,Q1) = 0.604879, multi-field 0.763543);
+  idf floor at df = N (0.087011 > 0); k1 = 0 ⇒ Σ idf; b = 0 removes
+  length norm; custom k1/b hand values (0.560996); avgdl excludes
+  field-less docs; BM25F hand example (1.544835); unit-weights == plain
+  BM25 and body-zeroed == body-restricted BM25 on a seeded 60-doc
+  multi-field corpus (two commits, shadow re-add, tombstone); engine ==
+  independent naive implementations (written from
+  `docs/algorithms/*.md`, no external library) to 1e-9.
+- `docs/algorithms/tfidf.md` + `docs/algorithms/bm25.md`: exact formulas,
+  normalization choices, worked reference + multi-field examples.
+- **ADR 010 correction note appended** (body untouched): the § 1 cosine
+  example arithmetic was wrong (1/√3 → 0.360979; D1's other terms have
+  df = 1, not 3) and the § 3 property wording was too strong (uniform
+  weights == plain BM25 on any corpus; body-zeroed == body-restricted);
+  (term, field) component scheme stated explicitly.
+- `pytest`: **520 passed + 4 skipped**; `ruff check` + `format` clean
+  (88 files); `mypy --strict` clean (88 files).
 
 ## Exit Gate
 
