@@ -5,6 +5,9 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 ## Phase 1: Ingestion
 - MinHash / SimHash near-duplicate detection for web ingestion.
 - Custom extractors for specialized file types (e.g., EPUB, DOCX).
+- CSS-aware HTML boilerplate removal (Phase 2 candidate; v1 stdlib extraction is basic).
+- PDF title extraction via first-page heading heuristics (ADR 006 defers to v2).
+- `pdfplumber`/`pdfminer.six` evaluation if `pypdf` extraction quality is insufficient.
 
 ## Phase 3: Index Core
 - Dynamic pruning via WAND / Block-Max WAND algorithm for top-K retrieval acceleration.
