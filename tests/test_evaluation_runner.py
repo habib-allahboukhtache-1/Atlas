@@ -9,11 +9,9 @@ index, and the registered methods. The fixture lives in
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
 
 import pytest
-import sqlalchemy as sa
 
 from atlas.evaluation.data import QueryRecord, load_runs
 from atlas.evaluation.methods import MethodRequest, RankedDoc, register_method
@@ -21,27 +19,20 @@ from atlas.evaluation.runner import (
     EvalConfig,
     EvaluationReport,
     RankingParams,
-    canonical_sources_by_uuid,
     load_split,
     percentile,
     report_to_dict,
     run_evaluation,
     write_reports,
 )
-from atlas.indexing.index import Index
-from atlas.indexing.rebuild import rebuild_index
-from atlas.ingestion.content_store import ContentStore
-from atlas.ingestion.loaders import default_loaders
-from atlas.ingestion.pipeline import IngestionPipeline
-from atlas.ingestion.schema import metadata
-from atlas.ingestion.store import SqlDocumentStore
+from tests.evaluation_support import FIXTURE_DIR, build_fixture_stack
 
 if TYPE_CHECKING:
     import uuid
     from collections.abc import Iterator
+    from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-FIXTURE_DIR = REPO_ROOT / "benchmarks" / "fixture"
+    from atlas.indexing.index import Index
 
 Built: TypeAlias = "tuple[Index, dict[uuid.UUID, str]]"
 
@@ -49,21 +40,9 @@ Built: TypeAlias = "tuple[Index, dict[uuid.UUID, str]]"
 @pytest.fixture(scope="module")
 def built(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Built]:
     """Ingest the committed fixture corpus and rebuild a real index."""
-    engine = sa.create_engine("sqlite://")
-    metadata.create_all(engine)
-    store = SqlDocumentStore(engine)
-    root = tmp_path_factory.mktemp("eval")
-    content = ContentStore(root / "content")
-    pipeline = IngestionPipeline(store, content, default_loaders())
-    report = pipeline.ingest_path(FIXTURE_DIR / "corpus.jsonl")
-    assert report.ok, report.summary()
-    assert report.counts().get("created") == 28
-    index_dir = root / "index"
-    rebuild = rebuild_index(store, content, index_dir)
-    assert rebuild.num_docs == 28
-    index = Index(index_dir)
-    yield index, canonical_sources_by_uuid(store)
-    engine.dispose()
+    stack = build_fixture_stack(tmp_path_factory.mktemp("eval"))
+    yield stack.index, stack.doc_ids
+    stack.dispose()
 
 
 @pytest.fixture

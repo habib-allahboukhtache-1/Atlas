@@ -9,11 +9,9 @@ The structural train/dev guarantee gets its own test: a sweep tuned on
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
 
 import pytest
-import sqlalchemy as sa
 
 from atlas.evaluation.sweep import (
     SweepGrid,
@@ -21,20 +19,14 @@ from atlas.evaluation.sweep import (
     run_sweep,
     sweep_table_md,
 )
-from atlas.indexing.index import Index
-from atlas.indexing.rebuild import rebuild_index
-from atlas.ingestion.content_store import ContentStore
-from atlas.ingestion.loaders import default_loaders
-from atlas.ingestion.pipeline import IngestionPipeline
-from atlas.ingestion.schema import metadata
-from atlas.ingestion.store import SqlDocumentStore
+from tests.evaluation_support import FIXTURE_DIR, build_fixture_stack
 
 if TYPE_CHECKING:
     import uuid
     from collections.abc import Iterator
+    from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-FIXTURE_DIR = REPO_ROOT / "benchmarks" / "fixture"
+    from atlas.indexing.index import Index
 
 Built: TypeAlias = "tuple[Index, dict[uuid.UUID, str]]"
 
@@ -42,20 +34,9 @@ Built: TypeAlias = "tuple[Index, dict[uuid.UUID, str]]"
 @pytest.fixture(scope="module")
 def built(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Built]:
     """Same real stack as the runner tests: pipeline + rebuilt index."""
-    from atlas.evaluation.runner import canonical_sources_by_uuid
-
-    engine = sa.create_engine("sqlite://")
-    metadata.create_all(engine)
-    store = SqlDocumentStore(engine)
-    root = tmp_path_factory.mktemp("sweep")
-    content = ContentStore(root / "content")
-    pipeline = IngestionPipeline(store, content, default_loaders())
-    report = pipeline.ingest_path(FIXTURE_DIR / "corpus.jsonl")
-    assert report.ok, report.summary()
-    index_dir = root / "index"
-    rebuild_index(store, content, index_dir)
-    yield Index(index_dir), canonical_sources_by_uuid(store)
-    engine.dispose()
+    stack = build_fixture_stack(tmp_path_factory.mktemp("sweep"))
+    yield stack.index, stack.doc_ids
+    stack.dispose()
 
 
 # --- grids ---------------------------------------------------------------------------------

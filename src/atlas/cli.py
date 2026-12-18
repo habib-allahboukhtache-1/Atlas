@@ -4,6 +4,8 @@ Usage::
 
     atlas ingest <path>          # one file or a whole directory (Phase 1)
     atlas rebuild-index          # rebuild the whole search index (Phase 3)
+    atlas eval run --config c.toml        # one evaluation -> report (Phase 5)
+    atlas eval compare --config-a a.toml --config-b b.toml
 
 The database URL and content paths come from the typed config
 (``ATLAS_STORAGE__DATABASE_URL`` etc.), so the CLI and the library can never
@@ -13,6 +15,7 @@ disagree about where data lives.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -29,6 +32,9 @@ from atlas.ingestion.store import SqlDocumentStore
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from atlas.evaluation.runner import EvalConfig
+    from atlas.indexing.index import Index
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="atlas", description="ATLAS search engine")
@@ -42,6 +48,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="index root (default: ATLAS_STORAGE__INDEX_DIR)",
     )
+    eval_parser = sub.add_parser("eval", help="run evaluations (Phase 5)")
+    eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)
+    run = eval_sub.add_parser("run", help="evaluate one config and write reports")
+    run.add_argument("--config", type=str, required=True, help="TOML eval config")
+    run.add_argument("--index-dir", type=str, default=None, help="index root to evaluate")
+    run.add_argument("--out", type=str, default=None, help="report output directory")
+    run.add_argument("--metric", type=str, default="ndcg", help="metric to headline")
+    compare = eval_sub.add_parser("compare", help="paired comparison of two configs")
+    compare.add_argument("--config-a", type=str, required=True, help="TOML eval config (a)")
+    compare.add_argument("--config-b", type=str, required=True, help="TOML eval config (b)")
+    compare.add_argument("--index-dir", type=str, default=None, help="index root to evaluate")
+    compare.add_argument("--out", type=str, default=None, help="comparison output directory")
+    compare.add_argument("--metric", type=str, default="ndcg", help="paired metric")
     return parser
 
 
@@ -51,6 +70,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_ingest(args)
     if args.command == "rebuild-index":
         return _cmd_rebuild_index(args)
+    if args.command == "eval":
+        try:
+            if args.eval_command == "run":
+                return _cmd_eval_run(args)
+            if args.eval_command == "compare":
+                return _cmd_eval_compare(args)
+        except (ValueError, OSError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     print("unknown command", file=sys.stderr)  # pragma: no cover - parser guards
     return 2
 
@@ -96,6 +124,146 @@ def _cmd_rebuild_index(args: argparse.Namespace) -> int:
         f"(no cleaned content) — {report.num_docs} live doc(s) in "
         f"{report.segments} segment(s) at {index_root}"
     )
+    return 0
+
+
+def _open_stack(index_dir: str | None) -> tuple[sa.Engine, SqlDocumentStore, Index]:
+    """Storage engine, document store and index for eval commands."""
+    from atlas.indexing.index import Index
+
+    settings = load_settings()
+    engine = sa.create_engine(settings.storage.database_url)
+    store = SqlDocumentStore(engine)
+    root = Path(str(index_dir)) if index_dir else settings.storage.index_dir
+    return engine, store, Index(root)
+
+
+def _eval_out_dir(args: argparse.Namespace, config: EvalConfig, prefix: str) -> Path:
+    if args.out:
+        return Path(str(args.out))
+    return Path("reports") / f"{prefix}-{config.dataset}-{config.method}-{config.split}"
+
+
+def _cmd_eval_run(args: argparse.Namespace) -> int:
+    from atlas.evaluation.runner import (
+        EvalConfig,
+        canonical_sources_by_uuid,
+        load_split,
+        run_evaluation,
+        write_reports,
+    )
+    from atlas.evaluation.sweep import METRIC_NAMES
+
+    config = EvalConfig.from_toml(Path(str(args.config)))
+    if args.metric not in METRIC_NAMES:
+        known = ", ".join(sorted(METRIC_NAMES))
+        raise ValueError(f"unknown metric {args.metric!r}; known: {known}")
+    engine, store, index = _open_stack(args.index_dir)
+    try:
+        queries, qrels = load_split(config.benchmark_dir, config.split)
+        report = run_evaluation(
+            index=index,
+            doc_id_by_uuid=canonical_sources_by_uuid(store),
+            queries=queries,
+            qrels=qrels,
+            config=config,
+        )
+    finally:
+        engine.dispose()
+
+    out_dir = _eval_out_dir(args, config, "eval")
+    json_path, runs_path, md_path = write_reports(report, out_dir)
+    mean = getattr(report.summary, METRIC_NAMES[args.metric]).mean
+    print(f"dataset={config.dataset} split={config.split} method={config.method} k={config.k}")
+    print(f"{args.metric} mean = {'n/a' if mean is None else f'{mean:.4f}'}")
+    print(
+        f"failures: {report.failures}; latency P50/P95/P99 = "
+        f"{report.latency.p50_ms:.3f}/{report.latency.p95_ms:.3f}/"
+        f"{report.latency.p99_ms:.3f} ms over {report.latency.runs} runs"
+    )
+    print(f"wrote: {md_path}")
+    print(f"       {json_path}")
+    print(f"       {runs_path}")
+    return 0 if report.failures == 0 else 1
+
+
+def _cmd_eval_compare(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
+
+    from atlas.evaluation.compare import compare_reports, render_comparison_md
+    from atlas.evaluation.runner import (
+        EvalConfig,
+        canonical_sources_by_uuid,
+        load_split,
+        run_evaluation,
+    )
+    from atlas.evaluation.sweep import METRIC_NAMES
+
+    if args.metric not in METRIC_NAMES:
+        known = ", ".join(sorted(METRIC_NAMES))
+        raise ValueError(f"unknown metric {args.metric!r}; known: {known}")
+    config_a = EvalConfig.from_toml(Path(str(args.config_a)))
+    config_b = EvalConfig.from_toml(Path(str(args.config_b)))
+    if config_a.split != config_b.split or config_a.k != config_b.k:
+        raise ValueError(
+            "configs must share split and k to be comparable "
+            f"(a: {config_a.split}/k{config_a.k}, b: {config_b.split}/k{config_b.k})"
+        )
+    engine, store, index = _open_stack(args.index_dir)
+    try:
+        doc_ids = canonical_sources_by_uuid(store)
+        queries, qrels = load_split(config_a.benchmark_dir, config_a.split)
+        report_a = run_evaluation(
+            index=index, doc_id_by_uuid=doc_ids, queries=queries, qrels=qrels, config=config_a
+        )
+        queries_b, qrels_b = load_split(config_b.benchmark_dir, config_b.split)
+        report_b = run_evaluation(
+            index=index, doc_id_by_uuid=doc_ids, queries=queries_b, qrels=qrels_b, config=config_b
+        )
+    finally:
+        engine.dispose()
+
+    result = compare_reports(report_a, report_b, metric=args.metric)
+    out_dir = _eval_out_dir(args, config_a, "compare")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md_path = out_dir / "compare.md"
+    md_path.write_text(render_comparison_md(result, report_a, report_b), encoding="utf-8")
+    json_path = out_dir / "compare.json"
+    json_path.write_text(
+        json.dumps(
+            {
+                "metric": result.metric,
+                "a": {"method": config_a.method, "config": config_a.model_dump(mode="json")},
+                "b": {"method": config_b.method, "config": config_b.model_dump(mode="json")},
+                "excluded": result.excluded,
+                "winner": result.winner,
+                "mean_diff": result.bootstrap.mean_diff,
+                "ci_low": result.bootstrap.ci_low,
+                "ci_high": result.bootstrap.ci_high,
+                "p_value": result.permutation.p_value,
+                "exact": result.permutation.exact,
+                "seed": result.permutation.seed,
+                "deltas": [asdict(delta) for delta in result.deltas],
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"{result.metric}: a={config_a.method} vs b={config_b.method} on {len(result.deltas)} "
+        f"paired queries ({result.excluded} excluded)"
+    )
+    print(
+        f"mean diff (a - b) = {result.bootstrap.mean_diff:+.4f}, "
+        f"95% CI [{result.bootstrap.ci_low:+.4f}, {result.bootstrap.ci_high:+.4f}], "
+        f"p = {result.permutation.p_value:.6g} "
+        f"({'exact' if result.permutation.exact else 'sampled'})"
+    )
+    print(f"winner: {result.winner}")
+    print(f"wrote: {md_path}")
+    print(f"       {json_path}")
     return 0
 
 
