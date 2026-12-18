@@ -8,6 +8,9 @@ dependencies = [
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "pypdf>=4.0",  # PDF text extraction (ADR 006; parsing libs allowed by AGENTS.md)
+    "sqlalchemy>=2.0",  # typed metadata storage (ADR 005; infrastructure, not search logic)
+    "alembic>=1.13",  # schema migrations from day one (ADR 005)
+    "psycopg[binary]>=3.1",  # PostgreSQL driver (ADR 005)
 ]
 
 [project.optional-dependencies]
@@ -56,6 +59,9 @@ mypy_path = "src"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "integration: requires a real PostgreSQL instance (skipped unless ATLAS_DATABASE_URL is set)",
+]
 
 [tool.coverage.run]
 source = ["src/atlas"]
