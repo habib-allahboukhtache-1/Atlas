@@ -64,3 +64,24 @@ def test_cli_failure_exits_nonzero(cli_env: Path, capsys: pytest.CaptureFixture[
     assert main(["ingest", str(bad)]) == 1
     out = capsys.readouterr().out
     assert "failed=1" in out
+
+
+def test_cli_rebuild_index(cli_env: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    corpus = cli_env / "corpus"
+    corpus.mkdir()
+    (corpus / "a.md").write_bytes(b"# A\n\nBody text about cats.\n")
+    assert main(["ingest", str(corpus)]) == 0
+    capsys.readouterr()
+
+    # Default index dir: ATLAS_STORAGE__INDEX_DIR -> "indexes" under cwd.
+    assert main(["rebuild-index"]) == 0
+    out = capsys.readouterr().out
+    assert "indexed: 1 document(s)" in out
+    assert "skipped: 0" in out
+    assert (cli_env / "indexes" / "manifest.json").exists()
+
+    # Explicit --index-dir override works and a second run is idempotent.
+    assert main(["rebuild-index", "--index-dir", str(cli_env / "custom")]) == 0
+    out = capsys.readouterr().out
+    assert "indexed: 1 document(s)" in out
+    assert (cli_env / "custom" / "manifest.json").exists()

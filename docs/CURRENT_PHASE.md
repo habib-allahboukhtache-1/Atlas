@@ -77,10 +77,18 @@ index directory with checksums, and a small read API (`get_postings`,
       per-field dictionaries and postings, per-field lengths in document
       records, per-field stats; multi-field round trip tested in
       `test_indexing_segment.py` and `test_indexing_index.py`.)
-- [ ] Index management: incremental add, merge policy, versioned directory,
-      integrity check, rebuild command. (Incremental add, versioned
-      directory, integrity checks done in chunk 5; automatic merge policy
-      and the rebuild command remain.)
+- [x] Index management: incremental add, merge policy, versioned directory,
+      integrity check, rebuild command. (Chunk 5: incremental add,
+      versioned directory, integrity checks. Chunk 6:
+      `MergePolicy(max_segments=N)` triggers `merge_all` when a commit
+      reaches N segments - ADR 009, tiered policies parked;
+      `atlas rebuild-index [--index-dir DIR]` wipes the index root and
+      re-indexes every extractable document via
+      `rebuild_index(store, content, root)` with `StorageConfig.segment_max_docs`
+      batches - ADR 009; `DocumentStore.all_documents()` added for
+      deterministic iteration. 8 tests: threshold auto-merge, bad threshold,
+      field mapping, skip-without-content, batch/segment counts, policy
+      merge, wipe + idempotence, CLI end-to-end.)
 - [x] Global stats: document count, average field lengths, df per term.
       (Chunk 5: `Index.get_stats()` -> `IndexStats(num_docs, fields)` with
       `FieldStats.avg_length`; df per term via `document_frequency`,

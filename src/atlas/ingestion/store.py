@@ -65,6 +65,10 @@ class DocumentStore(Protocol):
 
     def count(self) -> int: ...
 
+    def all_documents(self) -> list[Document]:
+        """Every stored document, ordered by id (deterministic iteration)."""
+        ...
+
 
 def _norm(name: str, value: object) -> object:
     """Normalize a field value for cross-dialect change detection.
@@ -170,3 +174,9 @@ class SqlDocumentStore:
             value = result.scalar_one()
             assert value is not None
             return int(value)
+
+    def all_documents(self) -> list[Document]:
+        with self._engine.connect() as conn:
+            stmt = sa.select(documents).order_by(documents.c.id)
+            rows = conn.execute(stmt).mappings().all()
+        return [_row_to_document(row) for row in rows]

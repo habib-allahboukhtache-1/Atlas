@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from atlas.analysis.reference import reference_analyze
-from atlas.indexing.index import Index, IndexCorruptionError
+from atlas.indexing.index import Index, IndexCorruptionError, MergePolicy
 from atlas.indexing.segment import decode_segment
 
 if TYPE_CHECKING:
@@ -384,3 +384,27 @@ def test_unknown_field_raises_key_error(tmp_path: Path) -> None:
         index.postings("nonsense", "cat")
     with pytest.raises(KeyError):
         index.length(uuid.uuid4(), "nonsense")
+
+
+# --- merge policy -------------------------------------------------------------------------
+
+
+def test_merge_policy_auto_merges_at_threshold(tmp_path: Path) -> None:
+    index = Index(tmp_path / "index", policy=MergePolicy(max_segments=3))
+    rng = random.Random(21)
+    for i in range(2):
+        doc, fields = make_doc(rng, i + 1)
+        index.add_document(doc, streams(fields))
+    assert index.segment_count == 2  # below the threshold: no merge
+    doc, fields = make_doc(rng, 3)
+    index.add_document(doc, streams(fields))
+    assert index.segment_count == 1  # threshold hit: the commit merged
+    assert index.num_docs == 3
+    for field in FIELDS:
+        for term in index.terms(field):
+            assert len(index.postings(field, term)) > 0
+
+
+def test_merge_policy_rejects_bad_threshold() -> None:
+    with pytest.raises(ValueError):
+        MergePolicy(max_segments=1)

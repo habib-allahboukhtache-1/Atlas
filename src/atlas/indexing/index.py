@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
     from atlas.analysis.tokens import TokenStream
 
-__all__ = ["Index", "IndexCorruptionError", "IndexStats"]
+__all__ = ["Index", "IndexCorruptionError", "IndexStats", "MergePolicy"]
 
 _SEGMENT_FILE: Final = "segment.atlx"
 _MANIFEST_FILE: Final = "manifest.json"
@@ -60,6 +60,26 @@ _CHECKSUM_SIZE: Final = 32
 
 class IndexCorruptionError(Exception):
     """Raised when the index directory fails any integrity check."""
+
+
+@dataclass(frozen=True, slots=True)
+class MergePolicy:
+    """Automatic merge rule (ADR 009): merge everything at a segment count.
+
+    The simplest deterministic policy: once ``segment_count`` reaches
+    ``max_segments``, :meth:`Index.merge_all` runs as part of the commit
+    that triggered it. Tiered/size-based policies live in the parking lot.
+    """
+
+    max_segments: int = 8
+
+    def __post_init__(self) -> None:
+        if self.max_segments < 2:
+            raise ValueError("max_segments must be at least 2")
+
+    def should_merge(self, segment_count: int) -> bool:
+        """Whether a commit at ``segment_count`` should trigger a merge."""
+        return segment_count >= self.max_segments
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,9 +98,10 @@ class Index:
     in-memory state always matches what a fresh process would read back.
     """
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, policy: MergePolicy | None = None) -> None:
         self._root = root
         self._segments_dir = root / "segments"
+        self._policy = policy
         self._names: list[str] = []
         self._commit_no = 0  # manifest version: increases by 1 per commit
         self._segments: list[Segment] = []
@@ -266,6 +287,10 @@ class Index:
         self._reap_unreferenced()
         # Reload from disk so the live view is exactly what a new process sees.
         self._load_segments()
+        if self._policy is not None and self._policy.should_merge(self.segment_count):
+            # merge_all commits with replace=True; its own policy check then
+            # sees a single segment and stops (max_segments >= 2).
+            self.merge_all()
 
     def _write_manifest(self) -> None:
         """Write manifest.json atomically: version+1, commit_hash, segments.

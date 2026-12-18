@@ -19,6 +19,9 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
   (fingerprints are produced in Phase 2; querying them is Phase 6).
 
 ## Phase 3: Index Core
+- Tiered merge policy (Lucene-style size classes) and deletion-fraction
+  triggers; the `MergePolicy` seam in `src/atlas/indexing/index.py` keeps
+  them swappable (ADR 009 ships threshold-based full merge only).
 - Dynamic pruning via WAND / Block-Max WAND algorithm for top-K retrieval acceleration.
 - Specialized compression schemes (e.g., Elias-Fano, PForDelta) beyond Variable Byte / Delta encoding.
 - Multi-file (Lucene-style) segments if profiling shows single-file
