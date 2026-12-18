@@ -4,9 +4,9 @@ An analysis pass has three kinds of steps (ADR 007):
 
 1. ``TextStep``    - ``str -> str``: normalization, HTML cleaning,
    boilerplate removal, lowercasing. Text stays text.
-2. ``Tokenizer``   - ``str -> list[TokenSpan]``: cuts the text into raw
+2. ``Tokenizer``   - ``str -> list[WordSpan]``: cuts the text into raw
    word spans with character offsets. The only step that changes type.
-3. ``TokenFilter`` - ``TokenSpan -> bool``: keeps or drops a span
+3. ``TokenFilter`` - ``WordSpan -> bool``: keeps or drops a span
    (stop words). Stemming is a filter that may rewrite the span.
 
 Every step is deterministic: same input, same output, no global state.
@@ -17,25 +17,10 @@ original character offsets and only the position is minted at the end.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-
-class TokenSpan(Protocol):
-    """A raw word occurrence before filtering.
-
-    ``text`` is the word as it appears in the normalized text, and
-    ``start``/``end`` are character offsets into that normalized text with
-    Python slicing semantics (``normalized[start:end] == text``).
-    """
-
-    @property
-    def text(self) -> str: ...
-
-    @property
-    def start(self) -> int: ...
-
-    @property
-    def end(self) -> int: ...
+if TYPE_CHECKING:
+    from atlas.analysis.tokens import WordSpan
 
 
 @runtime_checkable
@@ -50,12 +35,12 @@ class TextStep(Protocol):
 
 @runtime_checkable
 class Tokenizer(Protocol):
-    """A deterministic ``str -> list[TokenSpan]`` word cutter."""
+    """A deterministic ``str -> list[WordSpan]`` word cutter."""
 
     @property
     def name(self) -> str: ...
 
-    def tokenize(self, text: str) -> list[TokenSpan]: ...
+    def tokenize(self, text: str) -> list[WordSpan]: ...
 
 
 @runtime_checkable
@@ -65,4 +50,4 @@ class TokenFilter(Protocol):
     @property
     def name(self) -> str: ...
 
-    def keep(self, span: TokenSpan) -> bool: ...
+    def keep(self, span: WordSpan) -> bool: ...

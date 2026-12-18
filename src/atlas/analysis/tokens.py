@@ -19,6 +19,19 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
+class WordSpan:
+    """A raw word occurrence produced by a tokenizer, before filtering.
+
+    ``start``/``end`` are character offsets into the normalized text with
+    Python slicing semantics (``normalized[start:end] == text``).
+    """
+
+    text: str
+    start: int
+    end: int
+
+
+@dataclass(frozen=True, slots=True)
 class Token:
     """One analyzed word with its position and character offsets."""
 
