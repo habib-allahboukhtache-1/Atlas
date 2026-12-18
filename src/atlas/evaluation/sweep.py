@@ -21,6 +21,7 @@ lazily with a clear error when the ``eval`` extra is missing).
 
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
@@ -211,14 +212,17 @@ def render_heatmap_png(report: SweepReport, path: Path) -> Path:
     """2-D k1/b heatmap as PNG. Requires matplotlib (``pip install .[eval]``)."""
     if report.mode != "k1_b":
         raise ValueError(f"heatmaps need the k1_b mode, got {report.mode}")
+    # Dynamic imports: matplotlib lives in the optional `eval` extra, so a
+    # static import would break strict type-checking for CI installs that
+    # only have `.[dev]` (ADR 012).
     try:
-        import matplotlib
-    except ImportError as exc:  # pragma: no cover - depends on extras
+        matplotlib = importlib.import_module("matplotlib")
+    except ImportError as exc:
         raise RuntimeError(
             'matplotlib is required for heatmaps; install the eval extra: pip install ".[eval]"'
         ) from exc
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = importlib.import_module("matplotlib.pyplot")
 
     k1s = sorted({dict(cell.params)["k1"] for cell in report.cells})
     bs = sorted({dict(cell.params)["b"] for cell in report.cells})
