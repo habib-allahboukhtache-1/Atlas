@@ -19,8 +19,9 @@ snapshot-proof behavior on tricky strings.
       analyzer and the query analyzer are the *same* bundle (mismatch test).
 - [ ] Steps, each a small composable module:
   - [x] Unicode normalization (NFKC, stdlib `unicodedata`) (chunk 2)
-  - [ ] HTML cleaning (strip tags/entities from leftover markup)
-  - [ ] Boilerplate removal (conservative line heuristics)
+  - [x] HTML cleaning (strip tags/entities from leftover markup) (chunk 4,
+        commit `728cab3`; reuses the Phase 1 stdlib extractor)
+  - [x] Boilerplate removal (conservative line heuristics) (chunk 4)
   - [ ] Language detection (stdlib heuristics: script + function words)
   - [ ] Sentence and heading segmentation
   - [x] Tokenization (stdlib `re`, Unicode-aware, documented word policy) (chunk 2)
