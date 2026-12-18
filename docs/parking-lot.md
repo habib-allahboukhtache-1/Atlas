@@ -21,6 +21,11 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 ## Phase 3: Index Core
 - Dynamic pruning via WAND / Block-Max WAND algorithm for top-K retrieval acceleration.
 - Specialized compression schemes (e.g., Elias-Fano, PForDelta) beyond Variable Byte / Delta encoding.
+- Multi-file (Lucene-style) segments if profiling shows single-file
+  packaging hurts (ADR 008 defers this).
+- Disk-based FST term dictionary for very large vocabularies (ADR 008:
+  v1 keeps the dictionary in memory, postings on disk).
+- Point-in-time snapshot reads across index commits (Phase 8 concern).
 
 ## Phase 6: Search & API
 - Phonetic matching (Soundex / Metaphone) for name queries.
