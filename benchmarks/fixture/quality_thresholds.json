@@ -1,4 +1,4 @@
 {
-  "note": "CI quality-regression floor for the committed fixture benchmark. bm25_ndcg_at_10_min is a floor on the BM25 NDCG@10 mean over the dev split. Measured 2026-12-18 on the fixture (6 dev queries): 0.8199; the floor sits below that with headroom for legitimate changes but catches real regressions. Update only with a real run recorded in docs/CURRENT_PHASE.md.",
+  "note": "CI quality-regression floor for the committed fixture benchmark. bm25_ndcg_at_10_min is a floor on the BM25 NDCG@10 mean over the dev split. Measured 2026-12-19 on the fixture (6 dev queries, after ADR 013 query adaptation): 0.9477 (was 0.8199 on 2026-12-18 before the adaptation). The floor sits below the measurement with headroom for legitimate changes but catches real regressions. Update only with a real run recorded in docs/CURRENT_PHASE.md.",
   "bm25_ndcg_at_10_min": 0.75
 }

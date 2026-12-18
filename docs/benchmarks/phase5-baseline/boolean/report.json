@@ -1,0 +1,2329 @@
+{
+  "config": {
+    "benchmark_dir": "C:\\Users\\Expert Info\\Desktop\\CS\\Projects\\Atlas\\data\\benchmarks\\scifact\\benchmark",
+    "dataset": "scifact",
+    "k": 10,
+    "latency": {
+      "repeats": 5,
+      "warmup": 2
+    },
+    "method": "boolean",
+    "ranking": {
+      "b": 0.75,
+      "field_weights": null,
+      "k1": 1.5
+    },
+    "split": "dev"
+  },
+  "failures": 288,
+  "latency": {
+    "mean_ms": 70.57289666893969,
+    "p50_ms": 45.23489999701269,
+    "p95_ms": 168.8882400179864,
+    "p99_ms": 172.56530099082738,
+    "runs": 60
+  },
+  "per_query": [
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-3",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-5",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '%'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-13",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-36",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '+'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-42",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-48",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-49",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-50",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-51",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-53",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-54",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-56",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-57",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-70",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-72",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-75",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-94",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-99",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-100",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-113",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-115",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 55.67164001404308,
+        "p50_ms": 55.728500010445714,
+        "p95_ms": 85.17710001324303,
+        "p99_ms": 90.84742001374252,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-118",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-118",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-124",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-127",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-128",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-129",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-130",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-132",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-133",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-137",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-141",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-142",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-143",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-146",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-148",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-163",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-171",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-179",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-180",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-183",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-185",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-198",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-208",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-212",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-213",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 148.70937999803573,
+        "p50_ms": 146.3633000093978,
+        "p95_ms": 157.66635999898426,
+        "p99_ms": 159.74975199787878,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-216",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-216",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 158.25113999308087,
+        "p50_ms": 157.4071999930311,
+        "p95_ms": 170.8433999796398,
+        "p99_ms": 171.32675997680053,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-217",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-217",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-218",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-219",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-230",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-232",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-233",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-236",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-237",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-238",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-239",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-248",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-249",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-261",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-268",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-269",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-274",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-275",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character \"'\"",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-279",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-294",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-295",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-298",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-300",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-303",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-312",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-314",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-324",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-327",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-338",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-343",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-350",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-354",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-362",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-380",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-384",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-385",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-386",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-388",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-399",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-410",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-411",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-415",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-421",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-431",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-436",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-437",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-439",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-440",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-443",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-452",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-475",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '+'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-478",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 92.01973999734037,
+        "p50_ms": 91.07409999705851,
+        "p95_ms": 101.94297999260016,
+        "p99_ms": 102.2338759910781,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": null,
+        "ndcg_at_k": null,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-491",
+        "recall_at_k": null,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-491",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-501",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-502",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-507",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '%'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-508",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-513",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-514",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-516",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-517",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-521",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-525",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-527",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-528",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-532",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-533",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-535",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-536",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-539",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-540",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-544",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-549",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-551",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-552",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-554",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-560",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-569",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-575",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-577",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-578",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-587",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-589",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '%'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-593",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-597",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-598",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-613",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-619",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-623",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-628",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-636",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-637",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-641",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-644",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 0.370420009130612,
+        "p50_ms": 0.36299999919719994,
+        "p95_ms": 0.39536001859232783,
+        "p99_ms": 0.39891201769933105,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": null,
+        "ndcg_at_k": null,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-649",
+        "recall_at_k": null,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-649",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-659",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-660",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-674",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-684",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '%'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-690",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-691",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-692",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-693",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 38.08864000020549,
+        "p50_ms": 38.64359998260625,
+        "p95_ms": 41.31511999294162,
+        "p99_ms": 41.36486398987472,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": null,
+        "ndcg_at_k": null,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-700",
+        "recall_at_k": null,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-700",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 36.47042000666261,
+        "p50_ms": 35.42840000591241,
+        "p95_ms": 38.89268001075834,
+        "p99_ms": 39.12165601272136,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": null,
+        "ndcg_at_k": null,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-702",
+        "recall_at_k": null,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-702",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-715",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-716",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-718",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-721",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-723",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-727",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-728",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-729",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-742",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-743",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-744",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-756",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-759",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-768",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-770",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-775",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-781",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-783",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 167.37070000963286,
+        "p50_ms": 168.83510001935065,
+        "p95_ms": 173.31854000804015,
+        "p99_ms": 174.00266801123507,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-784",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-784",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-785",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-793",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-800",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-805",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-808",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-811",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-814",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-820",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-821",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-823",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-830",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-831",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '+'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-832",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-834",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-837",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-839",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-845",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-847",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-852",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-859",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-870",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-873",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-879",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 29.25014000502415,
+        "p50_ms": 27.431299997260794,
+        "p95_ms": 33.4392000164371,
+        "p99_ms": 33.88496001600288,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-880",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-880",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-882",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-887",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-903",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-904",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-907",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-911",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-913",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-914",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-921",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-922",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-936",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-956",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-957",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-960",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-967",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-971",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '-'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-975",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-982",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-985",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '-'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-993",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1012",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1014",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 75.21336000063457,
+        "p50_ms": 74.09270000061952,
+        "p95_ms": 81.21819999651052,
+        "p99_ms": 81.82835999527015,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-1019",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-1019",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1020",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1021",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1024",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1029",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1041",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1049",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1062",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1086",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1088",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1089",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1099",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1100",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1104",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1107",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 45.20110000157729,
+        "p50_ms": 44.62249999050982,
+        "p95_ms": 47.3559400124941,
+        "p99_ms": 47.65766801428981,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-1110",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-1110",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1121",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1130",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1132",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1137",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1140",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1144",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1146",
+      "retrieved": []
+    },
+    {
+      "error": null,
+      "latency": {
+        "mean_ms": 0.258079991908744,
+        "p50_ms": 0.242499983869493,
+        "p95_ms": 0.30769999139010906,
+        "p99_ms": 0.31433999072760344,
+        "runs": 5
+      },
+      "metrics": {
+        "average_precision": 0.0,
+        "ndcg_at_k": 0.0,
+        "precision_at_k": 0.0,
+        "query_id": "scifact-dev-1150",
+        "recall_at_k": 0.0,
+        "reciprocal_rank": 0.0
+      },
+      "query_id": "scifact-dev-1150",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1163",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1175",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '/'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1179",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1180",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '$'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1185",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1187",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1191",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character \"'\"",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1194",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1196",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1197",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1199",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1200",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1202",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1204",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1207",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1213",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1216",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1221",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1225",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1226",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1232",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1241",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1245",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1259",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1262",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ','",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1266",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1270",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1271",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1272",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1273",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1274",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1278",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1279",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character ':'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1280",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1281",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1282",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1290",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1292",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1298",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1303",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1316",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1319",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character \"'\"",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1320",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1332",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1335",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1336",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1337",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1339",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1344",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1352",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1359",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1362",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1363",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1368",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1370",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1379",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1382",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1385",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1389",
+      "retrieved": []
+    },
+    {
+      "error": "QuerySyntaxError: unexpected character '.'",
+      "latency": null,
+      "metrics": null,
+      "query_id": "scifact-dev-1395",
+      "retrieved": []
+    }
+  ],
+  "stamps": {
+    "dataset": "scifact",
+    "git_commit": "2e28323ec27dfdb4431fa865b928b8cac1f14a75",
+    "index_num_docs": 5183,
+    "index_segments": 1,
+    "manifest_version": 2,
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+    "python_version": "3.13.7",
+    "segment_format_version": 1,
+    "timestamp": "2026-12-18T23:05:57+00:00"
+  },
+  "summary": {
+    "average_precision": {
+      "excluded_count": 4,
+      "mean": 0.0,
+      "name": "average_precision",
+      "query_count": 8
+    },
+    "k": 10,
+    "ndcg_at_k": {
+      "excluded_count": 4,
+      "mean": 0.0,
+      "name": "ndcg@10",
+      "query_count": 8
+    },
+    "precision_at_k": {
+      "excluded_count": 0,
+      "mean": 0.0,
+      "name": "precision@10",
+      "query_count": 12
+    },
+    "recall_at_k": {
+      "excluded_count": 4,
+      "mean": 0.0,
+      "name": "recall@10",
+      "query_count": 8
+    },
+    "reciprocal_rank": {
+      "excluded_count": 0,
+      "mean": 0.0,
+      "name": "reciprocal_rank",
+      "query_count": 12
+    }
+  }
+}

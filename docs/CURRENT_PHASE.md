@@ -132,6 +132,15 @@ Each line: real commit, real test/lint state at that commit.
   support (5,183 corpus docs, all parse to unique `scifact://<doc_id>`),
   `make eval` baseline pipeline. Loader tests: 14/14 passed; full
   suite re-verified at the gate below.
+- **ADR 013 + fix** (this chunk): the first real run measured NDCG@10
+  0.0000 with 288/300 `QuerySyntaxError` failures - natural-language
+  claims vs the boolean parser. The lexical methods now adapt queries
+  (analyzer terms, deduplicated, OR-joined). Fixture BM25 (dev, k=10)
+  re-measured after the change: NDCG@10 **0.9477**, MRR 1.0, P@10
+  0.1667, R@10 0.9444, AP 0.8611, 0 failures (was 0.8199 / 1.0 / 0.10
+  / 0.6389 / 0.6389). CI quality floor stays 0.75, now with more
+  headroom; the compare test's hand-computed p-value (8/64 = 0.125)
+  was re-derived against the new per-query values.
 
 ## Exit Gate
 

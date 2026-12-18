@@ -225,13 +225,17 @@ def test_registered_stub_method_stands_in_for_phase_7(built: Built, config: Eval
 def test_failure_is_recorded_and_run_continues(built: Built, config: EvalConfig) -> None:
     index, doc_ids = built
     queries, qrels = load_split(FIXTURE_DIR, config.split)
-    broken = (*queries, QueryRecord(query_id="broken", text="((unclosed"))
+    # ADR 013: punctuation-laden text is now valid input, so the
+    # failure probe is a query with no analyzable terms at all.
+    broken = (*queries, QueryRecord(query_id="broken", text="the and of"))
     report = run_evaluation(
         index=index, doc_id_by_uuid=doc_ids, queries=broken, qrels=qrels, config=config
     )
     assert report.failures == 1
     failed = next(o for o in report.per_query if o.query_id == "broken")
-    assert failed.error is not None and "QuerySyntaxError" in failed.error
+    # ADR 013: unparsable-by-boolean text is adapted, so the failure
+    # contract is "error recorded", whatever exception type it is.
+    assert failed.error is not None and "no analyzable terms" in failed.error
     assert failed.metrics is None
     # Every other query still produced metrics.
     assert sum(1 for o in report.per_query if o.metrics is not None) == 6

@@ -3,9 +3,10 @@
 A small committed fixture benchmark runs BM25 NDCG@10 in CI; if the
 mean drops below the stored floor in
 ``benchmarks/fixture/quality_thresholds.json``, this test fails. The
-floor was set below the measured value (0.8199 on 2026-12-18) with
-headroom - it catches real regressions, not noise. Large SciFact runs
-stay manual (``make eval``); this gate is seconds, not minutes.
+floor was set below the measured value (0.9477 on 2026-12-19, after
+ADR 013 query adaptation; 0.8199 before it) with headroom - it catches
+real regressions, not noise. Large SciFact runs stay manual
+(``make eval``); this gate is seconds, not minutes.
 """
 
 from __future__ import annotations

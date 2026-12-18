@@ -127,6 +127,12 @@ unpaired queries as errors).
   `relevance = 1` (SciFact is effectively binary; the graded format
   keeps the option open). Claims with empty `evidence` produce no qrels
   and are excluded from macro metrics (reported, never hidden).
+- Query adaptation (ADR 013): benchmark queries are natural language.
+  The lexical methods run the raw text through the standard analyzer,
+  deduplicate the surviving terms in first-seen order and join them
+  with ` OR ` before calling `search()` (union candidates, summed
+  per-term scores). A query with no surviving terms is a counted
+  failure, never a silent skip.
 
 ## 7. What is *not* here (parking lot)
 

@@ -97,19 +97,21 @@ def test_identical_reports_tie(
 def test_oracle_beats_bm25_with_real_numbers(
     bm25_report: EvaluationReport, oracle_report: EvaluationReport
 ) -> None:
-    # Measured on the fixture (2026-12-18): BM25 NDCG@10 per query is
-    # [0.7602, 0.7602, 0.6388, 0.7602, 1.0, 1.0], so the mean paired
-    # difference against a perfect method is about 0.1801.
-    # Hand-computed exact p-value: the four nonzero differences sum to
-    # 1.0806; only the all-positive and all-negative sign patterns
-    # reach |mean| >= 0.1801, and the two zero-difference queries make
-    # each pattern count 2^2 times: p = (2 * 4) / 2^6 = 8/64 = 0.125.
+    # Measured on the fixture (2026-12-19, after ADR 013 query
+    # adaptation): BM25 NDCG@10 per query is
+    # [1.0, 0.950234, 0.840303, 0.89558, 1.0, 1.0], so the paired
+    # differences against a perfect method are
+    # [0, 0.049766, 0.159697, 0.10442, 0, 0]; mean = 0.313883/6 =
+    # 0.0523138. Hand-computed exact p-value: of the three nonzero
+    # differences, only the all-positive and all-negative sign patterns
+    # reach |mean| >= 0.0523138; the THREE zero-difference queries make
+    # each pattern count 2^3 times: p = (2 * 8) / 2^6 = 16/64 = 0.25.
     result = compare_reports(oracle_report, bm25_report)
     assert result.winner == "a"
-    assert result.bootstrap.mean_diff == pytest.approx(0.1801, abs=0.001)
+    assert result.bootstrap.mean_diff == pytest.approx(0.0523138, abs=0.0001)
     assert result.bootstrap.ci_low > 0.0  # the CI excludes zero
     assert result.permutation.exact is True  # 6 queries: enumerated
-    assert result.permutation.p_value == 0.125
+    assert result.permutation.p_value == 0.25
     assert len(result.deltas) == 6
 
 
