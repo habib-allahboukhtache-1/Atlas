@@ -20,6 +20,18 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.10",
 ]
+# TEST-ONLY metric cross-check (ADR 012 section 4): verifies our
+# from-scratch metrics in tests; never imported by shipped code.
+# pytrec_eval cannot build on Python 3.13/Windows; ir_measures (pure
+# Python, MIT) wraps pytrec-eval-terrier instead.
+crosscheck = [
+    "ir_measures>=0.4",
+]
+# Heatmap plots for parameter sweeps (ADR 012 section 7): the one
+# justified new runtime-extra dependency; kept out of the base install.
+eval = [
+    "matplotlib>=3.8",
+]
 
 [project.scripts]
 atlas = "atlas.cli:main"
