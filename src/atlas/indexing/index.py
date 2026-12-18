@@ -98,10 +98,16 @@ class Index:
     in-memory state always matches what a fresh process would read back.
     """
 
-    def __init__(self, root: Path, policy: MergePolicy | None = None) -> None:
+    def __init__(
+        self, root: Path, policy: MergePolicy | None = None, *, compressed: bool = True
+    ) -> None:
         self._root = root
         self._segments_dir = root / "segments"
         self._policy = policy
+        # Benchmark seam only (index-format.md § 1.1 flags bit0): False
+        # writes fixed-width baseline segments so compression can be
+        # measured against a real index built the same way.
+        self._compressed = compressed
         self._names: list[str] = []
         self._commit_no = 0  # manifest version: increases by 1 per commit
         self._segments: list[Segment] = []
@@ -218,21 +224,21 @@ class Index:
         """Index one document as its own committed segment."""
         builder = IndexBuilder()
         builder.add_document(doc_id, fields)
-        self._commit([encode_segment(builder)])
+        self._commit([encode_segment(builder, compressed=self._compressed)])
 
     def add_documents(self, docs: Sequence[tuple[uuid.UUID, Mapping[str, TokenStream]]]) -> None:
         """Index a batch of documents as a single committed segment."""
         builder = IndexBuilder()
         for doc_id, fields in docs:
             builder.add_document(doc_id, fields)
-        self._commit([encode_segment(builder)])
+        self._commit([encode_segment(builder, compressed=self._compressed)])
 
     def delete(self, doc_id: uuid.UUID) -> bool:
         """Tombstone ``doc_id`` via a new segment; ``False`` if not live."""
         if self._owners.get(doc_id) is None:
             return False
         tombstone = DocSource(doc=doc_id, lengths={}, tombstone=True)
-        self._commit([encode_from_records([tombstone], {})])
+        self._commit([encode_from_records([tombstone], {}, compressed=self._compressed)])
         return True
 
     def merge_all(self) -> None:
@@ -265,7 +271,10 @@ class Index:
                         collected.setdefault((field_id, term), []).extend(owned)
         for postings in collected.values():
             postings.sort(key=lambda posting: posting.doc)
-        self._commit([encode_from_records(records, collected)], replace=True)
+        self._commit(
+            [encode_from_records(records, collected, compressed=self._compressed)],
+            replace=True,
+        )
 
     # --- commit machinery -----------------------------------------------------------------
 

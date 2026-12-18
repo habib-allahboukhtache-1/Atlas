@@ -408,3 +408,56 @@ def test_merge_policy_auto_merges_at_threshold(tmp_path: Path) -> None:
 def test_merge_policy_rejects_bad_threshold() -> None:
     with pytest.raises(ValueError):
         MergePolicy(max_segments=1)
+
+
+# --- uncompressed baseline mode (benchmark seam; index-format.md § 1.1 flags bit0) ----
+
+
+def test_uncompressed_index_reload_equals_in_memory(tmp_path: Path) -> None:
+    rng = random.Random(23)
+    docs = [(make_doc(rng, i)) for i in range(6)]
+    live = Index(tmp_path / "index", compressed=False)
+    add_all(live, docs)
+    # A fresh process reads the flags off disk - no parameter needed.
+    reopened = Index(tmp_path / "index")
+    assert reopened.num_docs == live.num_docs == 6
+    for field in FIELDS:
+        assert reopened.terms(field) == live.terms(field)
+        for term in live.terms(field):
+            assert reopened.postings(field, term) == live.postings(field, term)
+    for doc, _fields in docs:
+        for field in FIELDS:
+            assert reopened.length(doc, field) == live.length(doc, field)
+    assert reopened.get_stats() == live.get_stats()
+
+
+def test_uncompressed_index_merge_matches_compressed_view(tmp_path: Path) -> None:
+    # Same documents, same read API: the only difference is the on-disk
+    # encoding, so the logical view after merge_all must be identical.
+    rng = random.Random(29)
+    docs = [(make_doc(rng, i)) for i in range(8)]
+    raw = Index(tmp_path / "raw", compressed=False)
+    add_bulk(raw, docs[:4])
+    add_bulk(raw, docs[4:])
+    raw.merge_all()
+    packed = Index(tmp_path / "packed")
+    add_bulk(packed, docs)
+    packed.merge_all()
+    assert raw.num_docs == packed.num_docs == 8
+    for field in FIELDS:
+        assert raw.terms(field) == packed.terms(field)
+        for term in raw.terms(field):
+            assert raw.postings(field, term) == packed.postings(field, term)
+    assert raw.get_stats() == packed.get_stats()
+
+
+def test_uncompressed_index_uses_larger_files(tmp_path: Path) -> None:
+    rng = random.Random(31)
+    docs = [(make_doc(rng, i)) for i in range(20)]
+    raw = Index(tmp_path / "raw", compressed=False)
+    add_bulk(raw, docs)
+    packed = Index(tmp_path / "packed")
+    add_bulk(packed, docs)
+    raw_bytes = sum(p.stat().st_size for p in raw.segment_paths())
+    packed_bytes = sum(p.stat().st_size for p in packed.segment_paths())
+    assert raw_bytes > packed_bytes

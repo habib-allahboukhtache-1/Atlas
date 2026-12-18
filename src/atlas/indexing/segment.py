@@ -72,6 +72,11 @@ _CHECKSUM_SIZE: Final = 32  # blake2b-256
 _HEADER_SIZE: Final = 13  # magic(9) + version(2) + flags(2)
 _SKIP_INTERVAL: Final = 128  # skip pointer every 128 postings entries
 _CHUNK: Final = 65_536  # streaming checksum read size
+# Header flags bit0 (index-format.md § 1.1): write postings blocks
+# uncompressed (fixed-width u32, no delta/VByte). Benchmark-only mode so
+# compression ratios can be measured against a real baseline index built
+# with the same machinery; normal indexes always use flags = 0.
+_FLAG_UNCOMPRESSED: Final = 0x0001
 
 
 class SegmentCorruptionError(Exception):
@@ -129,6 +134,8 @@ class Segment:
         terms: dict[str, dict[str, _TermEntry]],
         stats: dict[int, FieldStats],
         num_docs: int,
+        *,
+        compressed: bool = True,
     ) -> None:
         self._path = path
         self._documents = documents
@@ -136,6 +143,7 @@ class Segment:
         self._terms = terms
         self._stats = stats
         self._num_docs = num_docs
+        self._compressed = compressed
 
     # --- reading ---------------------------------------------------------------
 
@@ -229,16 +237,32 @@ class Segment:
                     raise SegmentCorruptionError(
                         f"skip pointer offset mismatch at entry {entry_index}"
                     )
-                ordinal_delta, offset = decode_vbyte(data, offset)
-                ordinal = ordinal_delta if entry_index == 0 else previous_ordinal + ordinal_delta
+                if self._compressed:
+                    ordinal_delta, offset = decode_vbyte(data, offset)
+                    ordinal = (
+                        ordinal_delta if entry_index == 0 else previous_ordinal + ordinal_delta
+                    )
+                    tf, offset = decode_vbyte(data, offset)
+                    position_count, offset = decode_vbyte(data, offset)
+                    positions, offset = decode_delta_vbyte_stream(data, offset, position_count)
+                else:
+                    # Uncompressed baseline (header flags bit0): fixed-width
+                    # absolute values, no delta, no VByte.
+                    (ordinal,) = struct.unpack_from("<I", data, offset)
+                    offset += 4
+                    (tf,) = struct.unpack_from("<I", data, offset)
+                    offset += 4
+                    (position_count,) = struct.unpack_from("<I", data, offset)
+                    offset += 4
+                    if offset + 4 * position_count > len(data):
+                        raise SegmentCorruptionError("truncated uncompressed positions")
+                    positions = list(struct.unpack_from(f"<{position_count}I", data, offset))
+                    offset += 4 * position_count
                 if entry_index > 0 and ordinal <= previous_ordinal:
                     raise SegmentCorruptionError(
                         f"postings not ordinal-increasing at entry {entry_index}"
                     )
                 previous_ordinal = ordinal
-                tf, offset = decode_vbyte(data, offset)
-                position_count, offset = decode_vbyte(data, offset)
-                positions, offset = decode_delta_vbyte_stream(data, offset, position_count)
                 if tf != len(positions):  # consistency rule 2
                     raise SegmentCorruptionError(
                         f"tf {tf} != position count {len(positions)} at entry {entry_index}"
@@ -262,7 +286,7 @@ class Segment:
 # --- encoding ----------------------------------------------------------------------
 
 
-def encode_segment(builder: IndexBuilder) -> bytes:
+def encode_segment(builder: IndexBuilder, *, compressed: bool = True) -> bytes:
     """Serialize a built index into one immutable segment file's bytes."""
     records = [
         DocSource(
@@ -280,12 +304,14 @@ def encode_segment(builder: IndexBuilder) -> bytes:
         for field in FIELD_TO_ID
         for term in builder.terms(field)
     }
-    return encode_from_records(records, collected)
+    return encode_from_records(records, collected, compressed=compressed)
 
 
 def encode_from_records(
     records: Sequence[DocSource],
     postings: Mapping[tuple[int, str], Sequence[Posting]],
+    *,
+    compressed: bool = True,
 ) -> bytes:
     """Serialize document records plus collected postings into segment bytes.
 
@@ -295,17 +321,22 @@ def encode_from_records(
     posting's ``doc`` must name a live (non-tombstoned) record - callers
     (builder adapter, multi-segment merge) guarantee this, and the
     consistency rules below reject anything else.
+
+    ``compressed=False`` writes the fixed-width baseline (header flags
+    bit0) used by the compression benchmark; the logical content is
+    identical either way.
     """
     ordered = sorted(records, key=lambda record: record.doc)
     ordinal_of = {record.doc: ordinal for ordinal, record in enumerate(ordered)}
 
     documents_payload = _encode_document_records(ordered)
-    term_metas = _encode_postings_and_terms(ordinal_of, postings)
+    term_metas = _encode_postings_and_terms(ordinal_of, postings, compressed=compressed)
 
     # Layout: the terms section needs absolute block offsets, and block
     # offsets depend on the terms section length - which is computable
     # upfront because every dictionary field is fixed-size.
-    header = SEGMENT_MAGIC + struct.pack("<HH", SEGMENT_VERSION, 0)
+    flags = 0 if compressed else _FLAG_UNCOMPRESSED
+    header = SEGMENT_MAGIC + struct.pack("<HH", SEGMENT_VERSION, flags)
     documents_section = _wrap_section(SECTION_DOCUMENTS, documents_payload)
     terms_payload_size = 4 + sum(
         1 + 2 + len(term.encode("utf-8")) + 8 + 8 + 4 for _, term, _, _ in term_metas
@@ -353,6 +384,8 @@ def _encode_document_records(records: Sequence[DocSource]) -> bytes:
 def _encode_postings_and_terms(
     ordinal_of: dict[uuid.UUID, int],
     postings: Mapping[tuple[int, str], Sequence[Posting]],
+    *,
+    compressed: bool = True,
 ) -> list[tuple[int, str, int, bytes]]:
     """Encode every (field, term) block; return term metas in dictionary order."""
     metas: list[tuple[int, str, int, bytes]] = []
@@ -360,22 +393,33 @@ def _encode_postings_and_terms(
     for field_id, term in order:
         entries = [(ordinal_of[posting.doc], posting) for posting in postings[(field_id, term)]]
         entries.sort(key=lambda entry: entry[0])  # delta coding needs ordinal order
-        block = _encode_block(entries)
+        block = _encode_block(entries, compressed=compressed)
         metas.append((field_id, term, len(entries), block))
     return metas
 
 
-def _encode_block(entries: Sequence[tuple[int, Posting]]) -> bytes:
-    """One postings block: counts, skip table, then the delta-VByte stream."""
+def _encode_block(entries: Sequence[tuple[int, Posting]], *, compressed: bool = True) -> bytes:
+    """One postings block: counts, skip table, then the entry stream.
+
+    The entry stream is delta-VByte when ``compressed`` (the normal case)
+    or fixed-width absolute u32s otherwise (benchmark baseline, header
+    flags bit0). The skip table is identical in both modes.
+    """
     entry_blobs: list[bytes] = []
     previous_ordinal = 0
     for ordinal, posting in entries:
-        entry_blobs.append(
-            encode_vbyte(ordinal - previous_ordinal)
-            + encode_vbyte(posting.tf)
-            + encode_vbyte(len(posting.positions))
-            + encode_delta_vbyte(posting.positions)
-        )
+        if compressed:
+            entry_blobs.append(
+                encode_vbyte(ordinal - previous_ordinal)
+                + encode_vbyte(posting.tf)
+                + encode_vbyte(len(posting.positions))
+                + encode_delta_vbyte(posting.positions)
+            )
+        else:
+            entry_blobs.append(
+                struct.pack("<III", ordinal, posting.tf, len(posting.positions))
+                + b"".join(struct.pack("<I", position) for position in posting.positions)
+            )
         previous_ordinal = ordinal
     entry_count = len(entries)
     skip_count = (entry_count + _SKIP_INTERVAL - 1) // _SKIP_INTERVAL
@@ -421,9 +465,10 @@ def decode_segment(path: Path) -> Segment:
             head = handle.read(_HEADER_SIZE)
             if head[:9] != SEGMENT_MAGIC:
                 raise SegmentCorruptionError("bad magic number")
-            version, _flags = struct.unpack_from("<HH", head, 9)
+            version, flags = struct.unpack_from("<HH", head, 9)
             if version != SEGMENT_VERSION:
                 raise SegmentCorruptionError(f"unsupported segment version {version}")
+            compressed = not flags & _FLAG_UNCOMPRESSED
             handle.seek(file_size - _CHECKSUM_SIZE)
             expected = handle.read(_CHECKSUM_SIZE)
             # Stream the checksum over the body without retaining the file.
@@ -447,7 +492,7 @@ def decode_segment(path: Path) -> Segment:
     documents, num_docs = _parse_documents(payloads[SECTION_DOCUMENTS])
     terms = _parse_terms(payloads[SECTION_TERMS])
     stats = _parse_stats(payloads[SECTION_STATS])
-    return Segment(path, documents, terms, stats, num_docs)
+    return Segment(path, documents, terms, stats, num_docs, compressed=compressed)
 
 
 def _read_sections(handle: BinaryIO, file_size: int) -> dict[int, bytes]:

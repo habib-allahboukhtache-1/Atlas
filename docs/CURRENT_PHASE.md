@@ -37,7 +37,9 @@ index directory with checksums, and a small read API (`get_postings`,
 
 ## Tasks
 
-- [ ] `docs/index-format.md` + ADR 008 committed before any code.
+- [x] `docs/index-format.md` + ADR 008 committed before any code.
+      (`e005a01`; spec extended in chunks 4, 5 and 7 with corrections and
+      the flags-bit0 baseline, each change recorded inline.)
 - [x] VByte codec + delta encoding, seeded property-based round trips.
       (Chunk 1; 24 tests incl. hand-computed byte strings and fixed-seed
       property tests. Spec § 2 prose corrected to match its own worked
@@ -97,8 +99,18 @@ index directory with checksums, and a small read API (`get_postings`,
       `document_frequency(field, term)`, `length(doc, field)`,
       `terms(field)`, `document_ids()`, `get_stats()` - shadow-filtered,
       UUID-sorted postings; unknown fields raise `KeyError`.)
-- [ ] Compression measured for real: index size with and without
+- [x] Compression measured for real: index size with and without
       compression on a real corpus (numbers from actual runs only).
+      (Chunk 7: `scripts/measure_compression.py` builds the same corpus
+      twice through the real ingestion pipeline - delta+VByte vs a
+      fixed-width baseline (segment header flags bit0, new, spec § 1.1).
+      Real runs, deterministic (re-run byte-identical): docs/ corpus -
+      17 docs, 11,131 tokens, 142,921 B compressed vs 218,575 B
+      uncompressed (1.53x); seeded synthetic 1,000 docs, 635,286 tokens,
+      1,209,949 B vs 3,855,614 B (3.19x). Dense worst case pinned by
+      test: 1,000 docs all containing "cat" stay < 32 B/doc. 6 new tests:
+      uncompressed round trip identical, flag byte, corruption caught,
+      larger-on-disk, index-level reload/merge equivalence.)
 
 ## Out of scope (parking lot)
 
@@ -108,18 +120,53 @@ index directory with checksums, and a small read API (`get_postings`,
 
 ## Progress Evidence
 
-(filled per chunk below)
+Chunks 1-4 are recorded inline in the task list above (each with its test
+count and the exact gate it proves).
+
+**Chunk 5** (`68a3fbc`): multi-segment index. 21 tests in
+`tests/test_indexing_index.py`, including both phase gate properties over
+seeded random corpora: merge-two-segments == one-bulk-commit, and
+delete-then-merge removes the document from postings, lengths, stats, ids
+and physically from the segment. Reload-from-disk == in-memory verified
+term-by-term. Manifest per spec § 4: version increments per commit,
+blake2b-256 `commit_hash` catches hand edits including segment reordering;
+interrupted writes leave the previous manifest valid; orphan segment dirs
+reaped by the next commit. Gates: 381 passed, ruff/mypy clean.
+
+**Chunk 6** (`58cbb6a`): merge policy + rebuild. 11 tests (auto-merge
+threshold and its rejection, field mapping incl. minimal document,
+skip-without-cleaned-content, batch-size → segment-count control, policy
+merge, wipe + idempotence with on-disk segment-dir count, CLI end-to-end
+via `atlas rebuild-index`). ADR 009. Gates: 392 passed, ruff/mypy clean.
+
+**Chunk 7** (this commit): real compression measurements. See the
+compression task above for the run table; `docs/how-it-works/
+phase-3-index-core.md` records the same numbers with their exact commands.
+Gates: 398 passed + 4 skipped (integration), ruff/mypy clean.
 
 ## Exit Gate
 
-- [ ] Reference example: index built from `docs/reference-example.md`
+- [x] Reference example: index built from `docs/reference-example.md`
       matches the hand-computed postings, tf, df, positions and field
       lengths exactly.
-- [ ] Property tests pass: encode/decode round trip; merge of two segments
+      (Chunk 3: all 13 postings rows, df, lengths 3/3/4/3/4, avgdl 3.4 —
+      `tests/test_indexing_builder.py`, 13 tests.)
+- [x] Property tests pass: encode/decode round trip; merge of two segments
       equals one segment built from all documents; delete-then-merge removes
       the document everywhere.
-- [ ] Reliability tests pass: flipped byte caught by the integrity check;
+      (Round trips: chunk 1 VByte (24 tests) + chunk 4 segment (19 tests).
+      Both index-level properties over seeded random corpora: chunk 5,
+      `tests/test_indexing_index.py`.)
+- [x] Reliability tests pass: flipped byte caught by the integrity check;
       reload from disk gives results identical to the in-memory index;
       interrupted write leaves a valid index.
-- [ ] All tests pass; `ruff` and `mypy --strict` clean.
+      (Flipped byte + truncation: chunk 4; checksum also covers the
+      uncompressed baseline (chunk 7). Reload == in-memory, term-by-term:
+      chunk 5. Interrupted writes: manifest tmp + `os.replace` protocol,
+      orphan reaping, hand-edited manifest and commit_hash mismatch —
+      chunk 5 tests.)
+- [x] All tests pass; `ruff` and `mypy --strict` clean.
+      (398 passed + 4 skipped (PostgreSQL integration, need Docker);
+      `ruff check` + `ruff format --check` + `mypy` clean on 2026-12-18.)
 - [ ] CI green on the final push; evidence recorded here.
+      (Pending: run id recorded after the final push.)

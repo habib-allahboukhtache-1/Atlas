@@ -51,7 +51,16 @@ Section IDs (v1): `0x01` documents, `0x02` terms, `0x03` postings,
 | ------- | ----- | ------------------------------ |
 | magic   | 9 B   | `b"ATLSEGIDX"`                 |
 | version | u16   | `1`                            |
-| flags   | u16   | `0` (reserved; bit0 unused)    |
+| flags   | u16   | `0`, or bit0 = uncompressed    |
+
+`flags` bit0 (added in Phase 3 chunk 7, for honest compression
+measurements): when set, postings blocks are written **uncompressed** —
+absolute `u32` ordinals, `u32` tf, `u32` position count, `u32` positions,
+no delta, no VByte. The skip-pointer table is identical in both modes (it
+is an access structure, not a compressor), so the size difference between
+the two modes isolates the compression itself. Normal indexes always use
+`flags = 0`; the uncompressed mode exists only so `scripts/measure_compression.py`
+can build a real baseline index with the same machinery.
 
 (Correction during chunk 4: the magic literal is 9 bytes, not 8 as first
 written; the header is 13 bytes. Nothing shipped against the old text.)
@@ -125,6 +134,12 @@ Block:
 Positions preserve whatever numbering the analyzer emitted, **including
 gaps left by stop-word removal** (ADR 008) — the format is deliberately
 agnostic; gaps cost a slightly larger first delta and nothing else.
+
+**Uncompressed variant** (header `flags` bit0, § 1.1): the entry stream
+becomes fixed-width — `ordinal u32` (absolute, not delta), `tf u32`,
+`position_count u32`, then `position_count × u32` absolute positions.
+Block header and skip table are byte-identical in structure. Used only by
+the compression benchmark; normal writes always set `flags = 0`.
 
 ### 1.5 Stats section
 

@@ -2,6 +2,48 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] — Phase 3: The Index Core
+
+### Added
+- `docs/index-format.md`: normative byte-level segment format (header →
+  documents → terms → postings → stats, blake2b-256 footer) and
+  `docs/adr/008` (one-file segments, UUID-sorted ordinals, delta+VByte,
+  position gaps, tombstones, atomic manifest) + `docs/adr/009` (threshold
+  merge policy, wipe-then-rebuild).
+- VByte + delta codec (`src/atlas/indexing/vint.py`): LSB-group-first
+  Lucene-style integers, u32 range, seeded round-trip properties.
+- Analyzer position-gap switch (ADR 008): the standard bundle numbers
+  positions before stop-word removal; the reference bundle keeps the
+  hand-computed convention.
+- In-memory builder (`indexing/builder.py`): per-field term → postings
+  (doc, tf, positions) with per-field lengths; matches
+  `docs/reference-example.md` exactly (postings, tf, df, lengths, avgdl).
+- Immutable segments (`indexing/segment.py`): section-based encoder/decoder,
+  skip pointer every 128 entries, checksum footer, lazy on-disk postings
+  reads, generic record-based encoding for merges. Header flags bit0 adds
+  a fixed-width uncompressed baseline for honest measurement.
+- Multi-segment index (`indexing/index.py`): manifest with per-commit
+  version + blake2b-256 commit_hash, latest-segment-wins shadowing
+  (re-adds replace, tombstones hide), `merge_all`, crash-safe commits with
+  orphan reaping, `MergePolicy` auto-merge, and the Phase 4 read API
+  (`postings`, `document_frequency`, `length`, `terms`, `document_ids`,
+  `get_stats`) — all shadow-filtered and UUID-sorted.
+- Full rebuild (`indexing/rebuild.py` + `atlas rebuild-index` CLI): wipes
+  the index root and re-indexes every extractable document through the
+  real pipeline in `segment_max_docs` batches; `DocumentStore.all_documents()`
+  added for deterministic iteration.
+- Real compression measurements (`scripts/measure_compression.py`):
+  delta+VByte vs the uncompressed baseline through the real pipeline —
+  docs/ corpus 142,921 B vs 218,575 B (1.53×); seeded 1,000-doc synthetic
+  corpus 1,209,949 B vs 3,855,614 B (3.19×); deterministic across runs.
+- Tests: +89 over Phase 2 (398 total: 394 unit + 4 PostgreSQL
+  integration), including both gate properties over seeded corpora
+  (merge == one bulk commit; delete-then-merge removes the document
+  everywhere), reload-from-disk == in-memory, corruption and manifest
+  tampering caught, and the reference example matched exactly.
+- `docs/how-it-works/phase-3-index-core.md`: plain-language summary +
+  3 review questions.
+
 ## [Unreleased] — Phase 2: Text-Processing Pipeline
 
 ### Added

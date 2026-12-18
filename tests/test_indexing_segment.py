@@ -231,3 +231,50 @@ def test_delta_vbyte_compression_shrinks_postings(tmp_path: Path) -> None:
         builder.add_document(uuid.UUID(int=i), {"body": reference_analyze("cat")})
     data = write_segment(builder, tmp_path / "segment.atlx")
     assert len(data) < count * 32, f"segment too large: {len(data)} bytes"
+
+
+# --- uncompressed baseline mode (header flags bit0, index-format.md § 1.1) ----------
+
+
+def test_uncompressed_mode_sets_flag_and_round_trips_identically(
+    reference_builder: IndexBuilder, tmp_path: Path
+) -> None:
+    write_segment(reference_builder, tmp_path / "compressed.atlx")
+    raw_data = encode_segment(reference_builder, compressed=False)
+    (tmp_path / "raw.atlx").write_bytes(raw_data)
+    version, flags = struct.unpack_from("<HH", raw_data, 9)
+    assert version == 1
+    assert flags == 1  # bit0: uncompressed baseline
+
+    compressed = decode_segment(tmp_path / "compressed.atlx")
+    raw = decode_segment(tmp_path / "raw.atlx")
+    # Same logical content either way: every term, every posting identical.
+    for field in ("title", "body", "headings", "url", "metadata"):
+        assert raw.terms(field) == compressed.terms(field)
+        for term in raw.terms(field):
+            assert raw.postings(field, term) == compressed.postings(field, term)
+    assert raw.num_docs == compressed.num_docs
+    for field in ("title", "body"):
+        assert raw.field_stats(field) == compressed.field_stats(field)
+
+
+def test_uncompressed_mode_is_larger_than_compressed(
+    reference_builder: IndexBuilder, tmp_path: Path
+) -> None:
+    # The baseline exists to measure against: same machinery, same data,
+    # fixed-width integers instead of delta+VByte must cost more bytes.
+    compressed_data = encode_segment(reference_builder)
+    raw_data = encode_segment(reference_builder, compressed=False)
+    assert len(raw_data) > len(compressed_data)
+
+
+def test_uncompressed_mode_corruption_is_detected(
+    reference_builder: IndexBuilder, tmp_path: Path
+) -> None:
+    data = bytearray(encode_segment(reference_builder, compressed=False))
+    # Flip a bit inside the postings section (past header + documents section).
+    data[len(data) // 2] ^= 0x01
+    path = tmp_path / "segment.atlx"
+    path.write_bytes(bytes(data))
+    with pytest.raises(SegmentCorruptionError):
+        decode_segment(path)

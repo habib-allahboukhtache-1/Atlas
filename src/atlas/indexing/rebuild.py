@@ -88,6 +88,7 @@ def rebuild_index(
     analyzer: Analyzer | None = None,
     policy: MergePolicy | None = None,
     batch_size: int = 10_000,
+    compressed: bool = True,
 ) -> RebuildReport:
     """Wipe ``index_root`` and rebuild the whole index from the store.
 
@@ -95,12 +96,15 @@ def rebuild_index(
     batch, mirroring ``StorageConfig.segment_max_docs``). The index is
     derived data, so wiping first is safe by definition; a re-run after any
     crash converges to the same state.
+
+    ``compressed=False`` writes the fixed-width baseline segments (header
+    flags bit0) - benchmark seam only, identical logical content.
     """
     if batch_size < 1:
         raise ValueError("batch_size must be >= 1")
     if index_root.exists():
         shutil.rmtree(index_root)
-    index = Index(index_root, policy=policy)
+    index = Index(index_root, policy=policy, compressed=compressed)
     active = index_analyzer() if analyzer is None else analyzer
 
     indexed = 0
