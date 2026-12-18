@@ -2,6 +2,34 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] — Phase 2: Text-Processing Pipeline
+
+### Added
+- `docs/adr/007`: tokenizer word policy, analyzer-bundle design, canonical
+  Porter semantics, stdlib-only language detection, MinHash/LSH parameters.
+- Token model (`src/atlas/analysis/tokens.py`): frozen `Token` (text,
+  0-based final-stream position, character offsets) and tuple-backed
+  `TokenStream`.
+- Composable steps: NFKC normalization, HTML cleaning (reusing the Phase 1
+  extractor), conservative boilerplate removal, Unicode tokenizer,
+  lowercasing, per-language stop words (hand-rolled en/fr/de/es), sentence
+  and heading segmentation, script+function-word language detection.
+- From-scratch Porter stemmer (`analysis/stem.py`) behind a `Stemmer`
+  protocol: 23,531/23,531 canonical-reference outputs reproduced exactly.
+- Analyzer bundles (`analysis/analyzer.py`): named, immutable pipelines;
+  `index_analyzer()` and `query_analyzer()` return the same object
+  (tested); `reference` bundle equals the monolithic reference analyzer.
+- Near-duplicate detection (`analysis/duplicates.py`): 3-token shingles,
+  128 blake2b-seeded MinHash permutations, 32×4 LSH banding, exact Jaccard
+  verification — deterministic, no external libraries.
+- Ingestion wiring: token-stream JSON sidecars (`<doc_id>.tokens.json`)
+  written on CREATED/UPDATED; language detection fills `Document.language`.
+- Tests: +216 over Phase 1 (309 total: 305 unit + 4 PostgreSQL
+  integration), including a 24-string snapshot gate and the reference
+  corpus matched exactly.
+- `docs/how-it-works/phase-2-text-analysis.md`: plain-language summary +
+  3 review questions.
+
 ## [Unreleased] — Phase 1: Document Model and Ingestion v1
 
 ### Added

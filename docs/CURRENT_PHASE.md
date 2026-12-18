@@ -81,9 +81,33 @@ snapshot-proof behavior on tricky strings.
 - Quality gates: `ruff check` clean, `mypy` clean (52 files), `pytest`:
   198 passed, 4 skipped (integration, DB not running).
 
+### Chunk 8 — Ingestion wiring
+- `content_store.py`: `save_tokens`/`load_tokens`/`has_tokens` (atomic JSON
+  sidecar `<doc_id>.tokens.json`); `pipeline.py`: standard analyzer applied
+  on CREATED/UPDATED, language detection fills `Document.language`,
+  analyzer injectable. 8 new tests.
+
+### Chunk 9 — Exit gate (final evidence run)
+- `pytest -q` (with `ATLAS_INTEGRATION_DATABASE_URL` pointing at Docker
+  PostgreSQL 16): **309 passed** (305 unit + 4 integration), 0 failed.
+- `ruff check src tests`: **All checks passed!**
+- `mypy` (strict, project config): **Success: no issues found in 63 source
+  files.**
+- Snapshot gate: 24 tricky strings in `tests/test_analysis_analyzer.py`,
+  every stem cross-checked against the compiled canonical Porter reference.
+- Reference test: 5 reference documents tokenize to exactly the
+  hand-computed streams (`tests/test_reference_analysis.py`, 16 tests).
+- Determinism: `test_same_input_yields_identical_streams_and_reprs` and
+  `test_independently_built_analyzers_agree`; duplicate detection has
+  order-stability tests.
+- How-it-works doc: `docs/how-it-works/phase-2-text-analysis.md` with 3
+  review questions. CHANGELOG updated.
+
 ## Exit Gate
-- [ ] 20+ snapshot tests on tricky strings pass.
-- [ ] Reference tokenization test matches `docs/reference-example.md` exactly.
-- [ ] Determinism test passes (byte-identical repeated runs).
-- [ ] All tests pass; `ruff` and `mypy --strict` clean.
+- [x] 20+ snapshot tests on tricky strings pass. (24 strings, chunk 6.)
+- [x] Reference tokenization test matches `docs/reference-example.md`
+      exactly. (Chunk 1, 16 tests.)
+- [x] Determinism test passes (byte-identical repeated runs). (Chunk 6.)
+- [x] All tests pass; `ruff` and `mypy --strict` clean. (309 passed;
+      ruff clean; mypy strict clean over 63 files — evidence above.)
 - [ ] CI green on the final push; evidence recorded here.
