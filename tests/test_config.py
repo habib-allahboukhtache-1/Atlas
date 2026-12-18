@@ -63,6 +63,13 @@ def test_storage_segment_max_docs_positive() -> None:
         AtlasSettings.model_validate({"storage": {"segment_max_docs": 0}})
 
 
+def test_database_url_default_and_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    """ADR 005: metadata store URL has a sane local default and env override."""
+    assert load_settings().storage.database_url.startswith("postgresql+psycopg://")
+    monkeypatch.setenv("ATLAS_STORAGE__DATABASE_URL", "postgresql+psycopg://x/y@h:5432/z")
+    assert AtlasSettings().storage.database_url == "postgresql+psycopg://x/y@h:5432/z"
+
+
 def test_settings_fixture_is_isolated(settings: AtlasSettings) -> None:
     """The shared settings fixture exposes ADR 004 defaults."""
     assert settings.bm25.k1 == 1.5

@@ -6,7 +6,7 @@ VENV ?= .venv
 PYTHON := $(VENV)/Scripts/python.exe
 PIP := $(VENV)/Scripts/pip.exe
 
-.PHONY: all install lint format test eval bench demo clean
+.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean
 
 all: lint test
 
@@ -28,6 +28,18 @@ format:
 
 test:
 	$(VENV)/Scripts/pytest.exe
+
+db-up:
+	docker compose -f docker-compose.dev.yml up -d
+
+db-down:
+	docker compose -f docker-compose.dev.yml down
+
+migrate:
+	$(VENV)/Scripts/alembic.exe upgrade head
+
+migrate-down:
+	$(VENV)/Scripts/alembic.exe downgrade base
 
 eval:
 	@echo "Evaluation runner arrives in Phase 5 (see docs/PLAN.md)."

@@ -10,6 +10,22 @@ jobs:
   quality:
     name: Lint, type-check and test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: atlas
+          POSTGRES_PASSWORD: atlas
+          POSTGRES_DB: atlas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U atlas -d atlas"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      ATLAS_INTEGRATION_DATABASE_URL: postgresql+psycopg://atlas:atlas@localhost:5432/atlas
     steps:
       - uses: actions/checkout@v4
 

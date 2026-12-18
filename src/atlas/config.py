@@ -42,6 +42,10 @@ class StorageConfig(BaseModel):
     segment_max_docs: int = Field(
         default=10_000, gt=0, description="Docs per segment before a flush."
     )
+    database_url: str = Field(
+        default="postgresql+psycopg://atlas:atlas@localhost:5432/atlas",
+        description="SQLAlchemy URL for the metadata store (ADR 005).",
+    )
 
 
 class EvalConfig(BaseModel):
