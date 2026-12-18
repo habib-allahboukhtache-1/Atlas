@@ -52,4 +52,4 @@ class PdfLoader:
             raise ExtractionError(f"{path}: no extractable text (scanned PDF?)")
 
         loaded = LoadedDocument(title=None, body=body, headings=[])
-        return [RawItem(canonical_source=str(path), loaded=loaded)]
+        return [RawItem(canonical_source=str(path), loaded=loaded, raw=raw)]

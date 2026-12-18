@@ -60,7 +60,7 @@ class TextLoader:
             body, headings = text, []
             title = None
         loaded = LoadedDocument(title=title, body=body, headings=headings)
-        return [RawItem(canonical_source=str(path), loaded=loaded)]
+        return [RawItem(canonical_source=str(path), loaded=loaded, raw=raw)]
 
 
 def _strip_atx_headings(text: str) -> tuple[str, list[str]]:

@@ -161,4 +161,4 @@ class HtmlLoader:
     def load(self, path: Path, raw: bytes) -> list[RawItem]:
         body, headings, title = extract_html(raw)
         loaded = LoadedDocument(title=title, body=body, headings=headings)
-        return [RawItem(canonical_source=str(path), loaded=loaded)]
+        return [RawItem(canonical_source=str(path), loaded=loaded, raw=raw)]

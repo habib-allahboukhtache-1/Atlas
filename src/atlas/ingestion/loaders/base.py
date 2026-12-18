@@ -36,10 +36,16 @@ class LoadedDocument:
 
 @dataclass(frozen=True)
 class RawItem:
-    """One logical document extracted from an input (JSONL yields many)."""
+    """One logical document extracted from an input (JSONL yields many).
+
+    ``raw`` holds the exact bytes this item was extracted from: the whole
+    file for single-document loaders, one line for JSONL. The pipeline
+    persists these bytes untouched — the raw original is sacred (ADR 006).
+    """
 
     canonical_source: str
     loaded: LoadedDocument
+    raw: bytes
 
 
 class Loader(Protocol):

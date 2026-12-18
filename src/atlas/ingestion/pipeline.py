@@ -1,0 +1,178 @@
+"""The ingestion pipeline (Phase 1).
+
+Flow for every input file::
+
+    read bytes -> pick loader -> extract -> hash raw bytes
+              -> persist raw (sacred, first) -> idempotent metadata upsert
+              -> persist cleaned content only when something changed
+
+The pipeline is the only place that knows about store + content store +
+loaders together; each piece stays independently testable. Loaders and the
+store are injected, so tests run on SQLite/tmp directories without Docker.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING
+
+from atlas.ingestion.hashing import content_hash
+from atlas.ingestion.loaders.base import ExtractionError
+from atlas.ingestion.models import (
+    ContentKind,
+    Document,
+    ExtractionStatus,
+    make_document_id,
+)
+from atlas.ingestion.store import DocumentStore, UpsertResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from atlas.ingestion.content_store import ContentStore
+    from atlas.ingestion.loaders.base import Loader, RawItem
+
+_SUFFIX_TO_KIND: dict[str, ContentKind] = {
+    ".md": ContentKind.MARKDOWN,
+    ".markdown": ContentKind.MARKDOWN,
+    ".txt": ContentKind.PLAIN_TEXT,
+    ".text": ContentKind.PLAIN_TEXT,
+    ".html": ContentKind.HTML,
+    ".htm": ContentKind.HTML,
+    ".jsonl": ContentKind.JSONL,
+    ".pdf": ContentKind.PDF,
+}
+
+
+class IngestStatus(StrEnum):
+    CREATED = "created"
+    UPDATED = "updated"
+    UNCHANGED = "unchanged"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True)
+class ItemResult:
+    """Outcome for one document (or one failed file)."""
+
+    canonical_source: str
+    status: IngestStatus
+    detail: str = ""
+
+
+@dataclass(frozen=True)
+class IngestReport:
+    """Honest, machine-readable outcome of an ingestion run."""
+
+    items: tuple[ItemResult, ...]
+
+    def counts(self) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for item in self.items:
+            out[item.status.value] = out.get(item.status.value, 0) + 1
+        return out
+
+    def summary(self) -> str:
+        counts = self.counts()
+        parts = [
+            f"{status}={counts.get(status, 0)}"
+            for status in ("created", "updated", "unchanged", "failed")
+        ]
+        return ", ".join(parts)
+
+    @property
+    def ok(self) -> bool:
+        return not any(item.status is IngestStatus.FAILED for item in self.items)
+
+
+def kind_for_suffix(path: Path) -> ContentKind:
+    """Best-effort content kind for failure records (never raises)."""
+    return _SUFFIX_TO_KIND.get(path.suffix.lower(), ContentKind.PLAIN_TEXT)
+
+
+class IngestionPipeline:
+    """Load → hash → dedup → persist, with per-item statuses."""
+
+    def __init__(
+        self,
+        store: DocumentStore,
+        content_store: ContentStore,
+        loaders: list[Loader],
+    ) -> None:
+        self._store = store
+        self._content = content_store
+        self._loaders = loaders
+
+    def ingest_path(self, path: Path) -> IngestReport:
+        """Ingest one file (may yield several documents, e.g. JSONL)."""
+        raw = path.read_bytes()
+        loader = next(
+            (candidate for candidate in self._loaders if candidate.can_load(path)),
+            None,
+        )
+        if loader is None:
+            return IngestReport(
+                (ItemResult(str(path), IngestStatus.FAILED, "no loader claims this file"),)
+            )
+        try:
+            items = loader.load(path, raw)
+        except ExtractionError as exc:
+            return self._record_failure(path, raw, str(exc))
+        return IngestReport(tuple(self._ingest_item(item, loader) for item in items))
+
+    def ingest_dir(self, root: Path) -> IngestReport:
+        """Ingest every non-hidden file under ``root``, sorted for determinism."""
+        files = sorted(
+            p
+            for p in root.rglob("*")
+            if p.is_file() and not any(part.startswith(".") for part in p.parts)
+        )
+        items: list[ItemResult] = []
+        for path in files:
+            items.extend(self.ingest_path(path).items)
+        return IngestReport(tuple(items))
+
+    # -- internals ----------------------------------------------------------
+
+    def _ingest_item(self, item: RawItem, loader: Loader) -> ItemResult:
+        digest = content_hash(item.raw)
+        doc_id = make_document_id(item.canonical_source)
+        # Raw bytes first: from here on, a crash still loses nothing.
+        self._content.save_raw(doc_id, item.raw)
+
+        loaded = item.loaded
+        doc = Document(
+            id=doc_id,
+            canonical_source=item.canonical_source,
+            title=loaded.title,
+            description=loaded.description,
+            body=loaded.body,
+            headings=loaded.headings,
+            language=loaded.language,
+            published_at=loaded.published_at,
+            author=loaded.author,
+            source_system=loader.source_system,
+            content_kind=loader.content_kind,
+            content_hash=digest,
+            extraction_status=ExtractionStatus.EXTRACTED,
+        )
+        result = self._store.upsert(doc)
+        if result is not UpsertResult.UNCHANGED:
+            self._content.save_cleaned(doc_id, loaded.body, loaded.headings)
+        return ItemResult(item.canonical_source, IngestStatus(result.value))
+
+    def _record_failure(self, path: Path, raw: bytes, detail: str) -> IngestReport:
+        """Persist a FAILED metadata row so operators can see and retry it."""
+        doc_id = make_document_id(str(path))
+        self._content.save_raw(doc_id, raw)
+        doc = Document(
+            id=doc_id,
+            canonical_source=str(path),
+            source_system="file",
+            content_kind=kind_for_suffix(path),
+            content_hash=content_hash(raw),
+            extraction_status=ExtractionStatus.FAILED,
+        )
+        self._store.upsert(doc)
+        return IngestReport((ItemResult(str(path), IngestStatus.FAILED, detail),))

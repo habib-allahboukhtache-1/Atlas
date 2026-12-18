@@ -77,4 +77,8 @@ class SciFactLoader:
                 author = joined if joined else None
 
         loaded = LoadedDocument(title=title, body=body, author=author)
-        return RawItem(canonical_source=f"{SOURCE_PREFIX}{doc_id}", loaded=loaded)
+        return RawItem(
+            canonical_source=f"{SOURCE_PREFIX}{doc_id}",
+            loaded=loaded,
+            raw=line.encode("utf-8"),
+        )
