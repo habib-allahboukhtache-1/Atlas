@@ -59,17 +59,36 @@ index directory with checksums, and a small read API (`get_postings`,
       truncation corruption caught, dense-ordinal compression bound
       verified against real byte counts. Spec corrected: magic literal
       `ATLSEGIDX` is 9 bytes, header 13. Interrupted-write validity lands
-      with the manifest commits in chunk 6.)
-- [ ] Multi-segment index: add, delete via tombstones, merge (merging two
-      segments == one segment built from all documents; delete-then-merge
-      removes the document everywhere), search reads across segments,
-      reload-from-disk equals in-memory results.
-- [ ] Fields: title, headings, body, url, metadata indexed separately with
-      per-field document lengths.
+      with the manifest commits in chunk 5.)
+- [x] Multi-segment index: add, delete via tombstones, merge. (Chunk 5:
+      `src/atlas/indexing/index.py` - manifest lists segments in commit
+      order, latest segment wins per document UUID (shadowing); deletes
+      write tombstone segments; `merge_all` rewrites live docs into one
+      segment and reaps the rest. 20 tests incl. both gate properties over
+      seeded random corpora: merge-two-segments == one-bulk-commit, and
+      delete-then-merge removes the doc from postings/lengths/stats/ids and
+      physically drops the record. Reload-from-disk == in-memory verified
+      term-by-term. Manifest per index-format.md § 4: version increments
+      per commit, blake2b-256 `commit_hash` catches hand edits (incl.
+      segment reordering); interrupted writes leave the previous manifest
+      valid, orphan segment dirs are reaped by the next commit.)
+- [x] Fields: title, headings, body, url, metadata indexed separately with
+      per-field document lengths. (Covered by chunks 3-4: fixed field IDs,
+      per-field dictionaries and postings, per-field lengths in document
+      records, per-field stats; multi-field round trip tested in
+      `test_indexing_segment.py` and `test_indexing_index.py`.)
 - [ ] Index management: incremental add, merge policy, versioned directory,
-      integrity check, rebuild command.
-- [ ] Global stats: document count, average field lengths, df per term.
-- [ ] Read API for Phase 4: `get_postings(term, field)`, `get_stats()`.
+      integrity check, rebuild command. (Incremental add, versioned
+      directory, integrity checks done in chunk 5; automatic merge policy
+      and the rebuild command remain.)
+- [x] Global stats: document count, average field lengths, df per term.
+      (Chunk 5: `Index.get_stats()` -> `IndexStats(num_docs, fields)` with
+      `FieldStats.avg_length`; df per term via `document_frequency`,
+      shadow-filtered; aggregation across segments tested.)
+- [x] Read API for Phase 4. (Chunk 5: `postings(field, term)`,
+      `document_frequency(field, term)`, `length(doc, field)`,
+      `terms(field)`, `document_ids()`, `get_stats()` - shadow-filtered,
+      UUID-sorted postings; unknown fields raise `KeyError`.)
 - [ ] Compression measured for real: index size with and without
       compression on a real corpus (numbers from actual runs only).
 

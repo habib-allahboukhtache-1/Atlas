@@ -39,7 +39,7 @@ from atlas.indexing.vint import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from pathlib import Path
     from typing import BinaryIO
 
@@ -52,9 +52,12 @@ __all__ = [
     "SECTION_TERMS",
     "SEGMENT_MAGIC",
     "SEGMENT_VERSION",
+    "DocSource",
+    "DocumentRecord",
     "Segment",
     "SegmentCorruptionError",
     "decode_segment",
+    "encode_from_records",
     "encode_segment",
 ]
 
@@ -85,10 +88,30 @@ class _TermEntry:
 
 
 @dataclass(frozen=True, slots=True)
-class _DocRecord:
+class DocumentRecord:
+    """One document record from a segment's documents section.
+
+    ``lengths`` maps field ID -> token count for every field the document
+    was indexed with (zero-length fields included); ``tombstone`` marks a
+    deleted document (ADR 008 decision 3).
+    """
+
     doc: uuid.UUID
     tombstone: bool
     lengths: dict[int, int]  # field_id -> token count
+
+
+@dataclass(frozen=True, slots=True)
+class DocSource:
+    """Encoder input: one document's identity, field lengths and liveness.
+
+    Merges rebuild segments from these (plus collected postings) so
+    zero-length field records survive a merge exactly.
+    """
+
+    doc: uuid.UUID
+    lengths: Mapping[int, int]  # field_id -> token count
+    tombstone: bool = False
 
 
 class Segment:
@@ -102,7 +125,7 @@ class Segment:
     def __init__(
         self,
         path: Path,
-        documents: list[_DocRecord],
+        documents: list[DocumentRecord],
         terms: dict[str, dict[str, _TermEntry]],
         stats: dict[int, FieldStats],
         num_docs: int,
@@ -117,6 +140,11 @@ class Segment:
     # --- reading ---------------------------------------------------------------
 
     @property
+    def path(self) -> Path:
+        """File this segment was decoded from."""
+        return self._path
+
+    @property
     def num_docs(self) -> int:
         """Live (non-tombstoned) document count."""
         return self._num_docs
@@ -124,6 +152,18 @@ class Segment:
     def document_ids(self) -> list[uuid.UUID]:
         """Live document IDs in ordinal order (UUID-sorted)."""
         return [record.doc for record in self._documents if not record.tombstone]
+
+    def document_records(self) -> list[DocumentRecord]:
+        """All document records in ordinal order, tombstones included.
+
+        The multi-segment reader needs tombstoned records to apply
+        delete-by-shadowing across segments (ADR 008 decisions 3-4).
+        """
+        return list(self._documents)
+
+    def document_record(self, doc_id: uuid.UUID) -> DocumentRecord | None:
+        """The live record for ``doc_id``; ``None`` if absent or tombstoned."""
+        return self._doc_by_uuid.get(doc_id)
 
     def terms(self, field: str) -> list[str]:
         """Sorted terms indexed for ``field``."""
@@ -224,11 +264,43 @@ class Segment:
 
 def encode_segment(builder: IndexBuilder) -> bytes:
     """Serialize a built index into one immutable segment file's bytes."""
-    doc_ids = builder.document_ids()
-    ordinal_of = {doc: ordinal for ordinal, doc in enumerate(doc_ids)}
+    records = [
+        DocSource(
+            doc=doc,
+            lengths={
+                FIELD_TO_ID[field]: count
+                for field in FIELD_TO_ID
+                if (count := builder.length(doc, field)) is not None
+            },
+        )
+        for doc in builder.document_ids()
+    ]
+    collected = {
+        (FIELD_TO_ID[field], term): builder.postings(field, term)
+        for field in FIELD_TO_ID
+        for term in builder.terms(field)
+    }
+    return encode_from_records(records, collected)
 
-    documents_payload = _encode_documents(builder, doc_ids)
-    _blocks, term_metas = _encode_postings_and_terms(builder, ordinal_of)
+
+def encode_from_records(
+    records: Sequence[DocSource],
+    postings: Mapping[tuple[int, str], Sequence[Posting]],
+) -> bytes:
+    """Serialize document records plus collected postings into segment bytes.
+
+    The merge path rebuilds segments from records decoded off disk instead
+    of a fresh :class:`IndexBuilder`, so zero-length field records survive
+    merges exactly. Postings are keyed by ``(field_id, term)``; every
+    posting's ``doc`` must name a live (non-tombstoned) record - callers
+    (builder adapter, multi-segment merge) guarantee this, and the
+    consistency rules below reject anything else.
+    """
+    ordered = sorted(records, key=lambda record: record.doc)
+    ordinal_of = {record.doc: ordinal for ordinal, record in enumerate(ordered)}
+
+    documents_payload = _encode_document_records(ordered)
+    term_metas = _encode_postings_and_terms(ordinal_of, postings)
 
     # Layout: the terms section needs absolute block offsets, and block
     # offsets depend on the terms section length - which is computable
@@ -255,7 +327,7 @@ def encode_segment(builder: IndexBuilder) -> bytes:
         terms_payload += struct.pack("<QQI", offset, len(block), df)
     terms_section = _wrap_section(SECTION_TERMS, bytes(terms_payload))
 
-    stats_payload = _encode_stats(builder, len(doc_ids))
+    stats_payload = _encode_stats_from_records(ordered)
     stats_section = _wrap_section(SECTION_STATS, stats_payload)
 
     body = header + documents_section + terms_section + postings_section + stats_section
@@ -266,16 +338,12 @@ def _wrap_section(section_id: int, payload: bytes) -> bytes:
     return struct.pack("<BQ", section_id, len(payload)) + payload
 
 
-def _encode_documents(builder: IndexBuilder, doc_ids: Sequence[uuid.UUID]) -> bytes:
-    payload = bytearray(struct.pack("<I", len(doc_ids)))
-    for doc in doc_ids:
-        payload += doc.bytes
-        payload += b"\x00"  # flags: live (tombstone segments come in chunk 6)
-        present = sorted(
-            (FIELD_TO_ID[field], count)
-            for field in FIELD_TO_ID
-            if (count := builder.length(doc, field)) is not None
-        )
+def _encode_document_records(records: Sequence[DocSource]) -> bytes:
+    payload = bytearray(struct.pack("<I", len(records)))
+    for record in records:
+        payload += record.doc.bytes
+        payload += b"\x01" if record.tombstone else b"\x00"  # flags: tombstone bit
+        present = sorted(record.lengths.items())
         payload += struct.pack("<B", len(present))
         for field_id, count in present:
             payload += struct.pack("<BI", field_id, count)
@@ -283,20 +351,18 @@ def _encode_documents(builder: IndexBuilder, doc_ids: Sequence[uuid.UUID]) -> by
 
 
 def _encode_postings_and_terms(
-    builder: IndexBuilder, ordinal_of: dict[uuid.UUID, int]
-) -> tuple[list[bytes], list[tuple[int, str, int, bytes]]]:
-    """Encode every (field, term) block; return blocks and sorted term metas."""
-    blocks: list[bytes] = []
+    ordinal_of: dict[uuid.UUID, int],
+    postings: Mapping[tuple[int, str], Sequence[Posting]],
+) -> list[tuple[int, str, int, bytes]]:
+    """Encode every (field, term) block; return term metas in dictionary order."""
     metas: list[tuple[int, str, int, bytes]] = []
-    for field in sorted(FIELD_TO_ID, key=FIELD_TO_ID.__getitem__):
-        field_id = FIELD_TO_ID[field]
-        for term in sorted(builder.terms(field), key=str.encode):
-            postings = builder.postings(field, term)
-            entries = [(ordinal_of[posting.doc], posting) for posting in postings]
-            blocks.append(_encode_block(entries))
-            metas.append((field_id, term, len(postings), blocks[-1]))
-    metas.sort(key=lambda meta: (meta[0], meta[1].encode("utf-8")))
-    return blocks, metas
+    order = sorted(postings, key=lambda key: (key[0], key[1].encode("utf-8")))
+    for field_id, term in order:
+        entries = [(ordinal_of[posting.doc], posting) for posting in postings[(field_id, term)]]
+        entries.sort(key=lambda entry: entry[0])  # delta coding needs ordinal order
+        block = _encode_block(entries)
+        metas.append((field_id, term, len(entries), block))
+    return metas
 
 
 def _encode_block(entries: Sequence[tuple[int, Posting]]) -> bytes:
@@ -323,12 +389,21 @@ def _encode_block(entries: Sequence[tuple[int, Posting]]) -> bytes:
     return struct.pack("<II", entry_count, skip_count) + bytes(skips) + b"".join(entry_blobs)
 
 
-def _encode_stats(builder: IndexBuilder, num_docs: int) -> bytes:
-    payload = bytearray(struct.pack("<I", num_docs))
+def _encode_stats_from_records(records: Sequence[DocSource]) -> bytes:
+    """Per-field aggregates computed from live records (builder-identical)."""
+    live = [record for record in records if not record.tombstone]
+    payload = bytearray(struct.pack("<I", len(live)))
     payload += struct.pack("<B", len(FIELD_TO_ID))
     for field in sorted(FIELD_TO_ID, key=FIELD_TO_ID.__getitem__):
-        stats = builder.field_stats(field)
-        payload += struct.pack("<BIQ", FIELD_TO_ID[field], stats.doc_count, stats.total_tokens)
+        field_id = FIELD_TO_ID[field]
+        doc_count = 0
+        total_tokens = 0
+        for record in live:
+            count = record.lengths.get(field_id, 0)
+            if count > 0:
+                doc_count += 1
+            total_tokens += count
+        payload += struct.pack("<BIQ", field_id, doc_count, total_tokens)
     return bytes(payload)
 
 
@@ -403,10 +478,10 @@ def _read_sections(handle: BinaryIO, file_size: int) -> dict[int, bytes]:
     return payloads
 
 
-def _parse_documents(payload: bytes) -> tuple[list[_DocRecord], int]:
+def _parse_documents(payload: bytes) -> tuple[list[DocumentRecord], int]:
     (doc_count,) = struct.unpack_from("<I", payload, 0)
     offset = 4
-    records: list[_DocRecord] = []
+    records: list[DocumentRecord] = []
     for _ in range(doc_count):
         doc = uuid.UUID(bytes=bytes(payload[offset : offset + 16]))
         offset += 16
@@ -421,7 +496,7 @@ def _parse_documents(payload: bytes) -> tuple[list[_DocRecord], int]:
             if field_id not in ID_TO_FIELD:
                 raise SegmentCorruptionError(f"unknown field id {field_id}")
             lengths[field_id] = count
-        records.append(_DocRecord(doc=doc, tombstone=bool(flags & 1), lengths=lengths))
+        records.append(DocumentRecord(doc=doc, tombstone=bool(flags & 1), lengths=lengths))
     num_docs = sum(1 for record in records if not record.tombstone)
     return records, num_docs
 
