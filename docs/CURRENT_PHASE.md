@@ -72,7 +72,7 @@ Every number shown in the UI comes from the real API.
       highlight ranges, multi-term + phrase matches, word-boundary
       truncation, HTML-safe output; dedicated messy-document test
       set.
-- [ ] **A5 — document endpoints**: `GET /api/v1/documents/{id}`
+- [x] **A5 — document endpoints**: `GET /api/v1/documents/{id}`
       (metadata + content), `GET /api/v1/documents/{id}/similar`
       (lexical: top document terms as a BM25 query, marked
       `"lexical": true`).
@@ -145,6 +145,14 @@ Each line: real commit, real test/lint state at that commit.
   never a 500. Dedicated messy set: HTML residue, tabs, composed
   accents, 400-char words, empty/stop-word-only bodies. ruff + mypy
   --strict clean (138 files), 807 passed, 4 skipped.
+- A5 — document endpoints (this line ships in the A5 commit):
+  `GET /documents/{id}` (real metadata row + cleaned body; missing
+  content file -> honest `body: null`), `GET /documents/{id}/similar`
+  (lexical only: top terms by (-frequency, term) from the token
+  sidecar, OR-joined BM25 query, source excluded, `lexical: true`
+  constant; no content at all -> honest empty list). Shared result
+  shaping extracted to `src/atlas/api/rendering.py`. ruff + mypy
+  --strict clean (141 files), 820 passed, 4 skipped.
 
 ## Exit Gate
 

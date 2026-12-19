@@ -33,22 +33,20 @@ from atlas.api.errors import (
     ApiError,
 )
 from atlas.api.query_layer import QueryLayer
+from atlas.api.rendering import result_item
 from atlas.api.schemas import (
     AutocompleteItem,
     AutocompleteResponse,
     Correction,
     Expansion,
-    HighlightRange,
     QueryAnatomy,
     ResultItem,
-    ScoreComponentResponse,
     SearchRequest,
     SearchResponse,
-    SnippetResponse,
     SuggestionResponse,
     SurfaceTokenResponse,
 )
-from atlas.api.snippets import build_snippet, query_stems
+from atlas.api.snippets import query_stems
 from atlas.query.ast import AndQuery, NotQuery, OrQuery, PhraseQuery, Query
 from atlas.query.parser import parse_query
 from atlas.query.processing import (
@@ -57,10 +55,9 @@ from atlas.query.processing import (
     process_query,
     surface_tokens,
 )
-from atlas.retrieval.engine import SearchMethod, SearchResult, matched_documents, search
+from atlas.retrieval.engine import SearchMethod, matched_documents, search
 
 if TYPE_CHECKING:
-    from atlas.analysis.analyzer import Analyzer
     from atlas.api.services import Services
 
 __all__ = [
@@ -150,7 +147,7 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
 
     items: list[ResultItem] = []
     for result in page_results:
-        item = _result_item(services, result, stems, analyzer)
+        item = result_item(services, result, stems, analyzer)
         if item is not None:
             items.append(item)
 
@@ -292,75 +289,6 @@ def _phrases_of(node: Query) -> list[str]:
             found.extend(_phrases_of(operand))
         return found
     return []
-
-
-def _result_item(
-    services: Services,
-    result: SearchResult,
-    stems: frozenset[str],
-    analyzer: Analyzer,
-) -> ResultItem | None:
-    """Shape one engine result; None when the store has no metadata row.
-
-    The index is built from the store, so a missing row means the two
-    disagree - the honest response drops the unrenderable card rather
-    than inventing metadata.
-    """
-    doc = services.store.get(result.doc)
-    if doc is None:
-        return None
-    explanation = None
-    if result.explanation is not None:
-        explanation = [
-            ScoreComponentResponse(
-                name=component.name, value=component.value, detail=component.detail
-            )
-            for component in result.explanation.components
-        ]
-    return ResultItem(
-        doc_id=str(result.doc),
-        score=result.score,
-        title=doc.title,
-        source=doc.canonical_source,
-        published_at=doc.published_at,
-        content_kind=doc.content_kind.value,
-        language=doc.language,
-        snippet=_snippet_for(services, result.doc, stems, analyzer),
-        explanation=explanation,
-    )
-
-
-def _snippet_for(
-    services: Services,
-    doc_id: uuid.UUID,
-    stems: frozenset[str],
-    analyzer: Analyzer,
-) -> SnippetResponse | None:
-    """Build one result snippet; None when the cleaned body is unavailable.
-
-    The index row exists but the content file does not (or is corrupt):
-    the card still renders from metadata, and the snippet is honestly
-    null - never a fabricated passage, never a 500.
-    """
-    try:
-        body, _headings = services.content.load_cleaned(doc_id)
-    except (OSError, ValueError):
-        return None
-    snippet = build_snippet(
-        body,
-        stems,
-        analyzer,
-        max_chars=services.settings.api.snippet_max_chars,
-    )
-    return SnippetResponse(
-        text=snippet.text,
-        highlights=[
-            HighlightRange(start=highlight.start, end=highlight.end)
-            for highlight in snippet.highlights
-        ],
-        truncated_start=snippet.truncated_start,
-        truncated_end=snippet.truncated_end,
-    )
 
 
 def doc_uuid_of(doc_id: str) -> uuid.UUID:

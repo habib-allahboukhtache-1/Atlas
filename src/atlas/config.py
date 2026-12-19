@@ -73,6 +73,11 @@ class ApiSettings(BaseModel):
     snippet_max_chars: int = Field(
         default=280, gt=0, description="Character budget for result snippets (A4)."
     )
+    similar_max_terms: int = Field(
+        default=8,
+        ge=1,
+        description="Top document terms that build the lexical similar-query (A5).",
+    )
 
 
 class EvalConfig(BaseModel):

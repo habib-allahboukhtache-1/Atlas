@@ -27,6 +27,7 @@ __all__ = [
     "ScoreComponentResponse",
     "SearchRequest",
     "SearchResponse",
+    "SimilarResponse",
     "SnippetResponse",
     "SuggestionResponse",
     "SurfaceTokenResponse",
@@ -219,13 +220,21 @@ class SearchResponse(BaseModel):
 
 
 class DocumentResponse(BaseModel):
-    """``GET /api/v1/documents/{id}``: metadata + cleaned content."""
+    """``GET /api/v1/documents/{id}``: metadata + cleaned content.
+
+    ``body`` is null when the cleaned-content file is missing or corrupt
+    while the metadata row exists - the same honest-null rule the
+    snippet uses (A4): the card renders from real metadata, and the
+    missing content is reported, never fabricated.
+    """
 
     id: str
     canonical_source: str
     title: str | None = None
     description: str | None = None
-    body: str
+    body: str | None = Field(
+        default=None, description="Cleaned main text; null when unavailable on disk."
+    )
     headings: list[str]
     language: str | None = None
     published_at: datetime | None = None
@@ -236,3 +245,25 @@ class DocumentResponse(BaseModel):
     extraction_status: str
     created_at: datetime
     updated_at: datetime
+
+
+class SimilarResponse(BaseModel):
+    """``GET /api/v1/documents/{id}/similar``: lexical look-alikes (A5).
+
+    Similarity is *lexical only* in Phase 6: the document's own most
+    frequent index terms (from its analyzed token stream) become a
+    BM25 query, and the source document is excluded from the results.
+    ``lexical`` is a constant ``true`` so the UI can never imply
+    semantic similarity - embeddings arrive in Phase 7 and will get
+    their own, separately labeled endpoint.
+    """
+
+    lexical: Literal[True] = Field(
+        description="Constant true: similarity is lexical (BM25 over the document's terms)."
+    )
+    terms: list[str] = Field(
+        description="The document's top index terms, ranked by in-document frequency."
+    )
+    query: str = Field(description="The BM25 query built from ``terms`` (OR-joined).")
+    took_ms: float = Field(description="Measured server-side latency of this request.")
+    results: list[ResultItem]

@@ -11,12 +11,15 @@ from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Query, Request
 
+from atlas.api.documents import find_similar, get_document
 from atlas.api.schemas import (
     AutocompleteResponse,
+    DocumentResponse,
     FieldStatsResponse,
     IndexStatsResponse,
     SearchRequest,
     SearchResponse,
+    SimilarResponse,
     SuggestionResponse,
 )
 from atlas.api.search_service import complete, run_search, suggest
@@ -85,6 +88,32 @@ def search_get(
 def search_post(request: Request, body: SearchRequest) -> SearchResponse:
     services: Services = request.app.state.services
     return run_search(services, body)
+
+
+@router.get(
+    "/documents/{doc_id}",
+    response_model=DocumentResponse,
+    tags=["documents"],
+    summary="One document: metadata + cleaned content",
+)
+def document_get(request: Request, doc_id: str) -> DocumentResponse:
+    services: Services = request.app.state.services
+    return get_document(services, doc_id)
+
+
+@router.get(
+    "/documents/{doc_id}/similar",
+    response_model=SimilarResponse,
+    tags=["documents"],
+    summary="Lexically similar documents (BM25 over the document's own top terms)",
+)
+def document_similar(
+    request: Request,
+    doc_id: str,
+    limit: int = Query(default=10, ge=1, le=20, description="Max similar documents."),
+) -> SimilarResponse:
+    services: Services = request.app.state.services
+    return find_similar(services, doc_id, limit)
 
 
 @router.get(
