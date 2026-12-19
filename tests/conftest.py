@@ -18,7 +18,10 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+    from fastapi.testclient import TestClient
+
     from atlas.analysis.tokens import TokenStream
+    from tests.evaluation_support import FixtureStack
 
 
 @dataclass(frozen=True)
@@ -110,3 +113,31 @@ def random_view(
     index.delete(doc_uuid("doc020"))
     del live["doc020"]
     return index, live
+
+
+@pytest.fixture
+def stack(tmp_path: Path) -> Iterator[FixtureStack]:
+    """The real fixture stack: ingested corpus + rebuilt index (API tests)."""
+    from tests.evaluation_support import build_fixture_stack
+
+    built = build_fixture_stack(tmp_path)
+    yield built
+    built.dispose()
+
+
+@pytest.fixture
+def client(stack: FixtureStack) -> Iterator[TestClient]:
+    """A TestClient wired to the fixture stack via dependency injection."""
+    from fastapi.testclient import TestClient
+
+    from atlas.api import create_app
+    from atlas.config import isolated_settings
+
+    app = create_app(
+        settings=isolated_settings(),
+        store=stack.store,
+        index=stack.index,
+        engine=stack.engine,
+        content=stack.content,
+    )
+    yield TestClient(app)

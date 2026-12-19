@@ -7,18 +7,24 @@ the real values - everything is filled from real engine/index state.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from datetime import datetime  # noqa: TC003 - Pydantic resolves annotations at runtime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
-if TYPE_CHECKING:
-    from datetime import datetime
-
 __all__ = [
+    "Correction",
     "ErrorResponse",
+    "Expansion",
     "FieldStatsResponse",
     "HealthResponse",
     "IndexStatsResponse",
+    "QueryAnatomy",
+    "ResultItem",
+    "ScoreComponentResponse",
+    "SearchRequest",
+    "SearchResponse",
+    "SurfaceTokenResponse",
 ]
 
 
@@ -50,6 +56,94 @@ class IndexStatsResponse(BaseModel):
     segment_count: int = Field(description="Segments listed in the manifest.")
     manifest_version: int = Field(description="Index version; changes on every commit.")
     fields: dict[str, FieldStatsResponse] = Field(description="Per-field aggregates.")
+
+
+class ScoreComponentResponse(BaseModel):
+    """One line of a result's score breakdown (the X-ray)."""
+
+    name: str = Field(description="Line name, e.g. 'cat@body' or 'title_match'.")
+    value: float
+    detail: str = Field(description="Human-readable trace: frequencies, fractions, ages.")
+
+
+class SurfaceTokenResponse(BaseModel):
+    """One surviving query word: cleaned surface form + index stem."""
+
+    word: str = Field(description="The word as analyzed (cleaned, lowercased).")
+    stem: str = Field(description="The stem the index actually stores.")
+    position: int = Field(description="Pre-filter position (stop words leave gaps).")
+
+
+class Correction(BaseModel):
+    """A spelling correction applied to the query (ADR 015)."""
+
+    original: str
+    corrected: str
+
+
+class Expansion(BaseModel):
+    """A synonym expansion applied to the query (ADR 015)."""
+
+    term: str = Field(description="The source term the variants were expanded from.")
+    variants: list[str] = Field(description="Added OR terms; the UI can remove them.")
+
+
+class QueryAnatomy(BaseModel):
+    """The 'query anatomy' object: what the engine did with the query.
+
+    Always present, always honest: the original query is kept even when
+    corrections or expansions changed what was actually searched, and
+    every change is listed so the UI can show and undo it.
+    """
+
+    original: str = Field(description="Exactly what the user typed.")
+    effective: str = Field(description="The query text that was actually searched.")
+    adapted: bool = Field(
+        description="True when natural-language adaptation rewrote the query (OR-join)."
+    )
+    tokens: list[SurfaceTokenResponse] = Field(description="Surviving query words + stems.")
+    phrases: list[str] = Field(description="Quoted phrases detected in the effective query.")
+    corrections: list[Correction] = Field(description="Spelling corrections applied (ADR 015).")
+    expansions: list[Expansion] = Field(description="Synonym expansions applied (ADR 015).")
+
+
+class ResultItem(BaseModel):
+    """One search result: score + enough metadata to render a card."""
+
+    doc_id: str
+    score: float
+    title: str | None = None
+    source: str = Field(description="canonical_source of the document.")
+    published_at: datetime | None = None
+    content_kind: str
+    language: str | None = None
+    explanation: list[ScoreComponentResponse] | None = Field(
+        default=None, description="Present only when explain=true (the X-ray)."
+    )
+
+
+class SearchRequest(BaseModel):
+    """``POST /api/v1/search`` body (GET uses the same fields as params)."""
+
+    query: str = Field(min_length=1, description="The user's query text.")
+    method: Literal["boolean", "tfidf", "bm25", "bm25f"] = Field(
+        default="bm25", description="Retrieval method (Phase 4 surface)."
+    )
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=10, ge=1)
+    explain: bool = Field(default=False, description="Attach the score breakdown.")
+
+
+class SearchResponse(BaseModel):
+    """``GET``/``POST /api/v1/search``: ranked results + full anatomy."""
+
+    query: QueryAnatomy
+    method: str
+    total: int = Field(description="True total of matching documents (after filters).")
+    page: int
+    page_size: int
+    took_ms: float = Field(description="Measured server-side latency of this request.")
+    results: list[ResultItem]
 
 
 class DocumentResponse(BaseModel):

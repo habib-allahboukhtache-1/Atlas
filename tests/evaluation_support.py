@@ -39,10 +39,12 @@ class FixtureStack:
         doc_ids: dict[uuid.UUID, str],
         engine: sa.Engine,
         store: SqlDocumentStore | None = None,
+        content: ContentStore | None = None,
     ) -> None:
         self.index = index
         self.doc_ids = doc_ids
         self.store = store
+        self.content = content
         self.engine = engine
         self._engine = engine
 
@@ -52,7 +54,14 @@ class FixtureStack:
 
 def build_fixture_stack(root: Path) -> FixtureStack:
     """Ingest the fixture corpus and rebuild a real index under ``root``."""
-    engine = sa.create_engine("sqlite://")
+    # StaticPool + check_same_thread=False: the API TestClient serves from
+    # worker threads, and in-memory SQLite must stay one shared database
+    # across them (one connection, one DB).
+    engine = sa.create_engine(
+        "sqlite://",
+        poolclass=sa.pool.StaticPool,
+        connect_args={"check_same_thread": False},
+    )
     metadata.create_all(engine)
     store = SqlDocumentStore(engine)
     content = ContentStore(root / "content")
@@ -64,4 +73,4 @@ def build_fixture_stack(root: Path) -> FixtureStack:
     rebuild = rebuild_index(store, content, index_dir)
     if rebuild.num_docs != FIXTURE_DOC_COUNT:
         raise RuntimeError(f"expected {FIXTURE_DOC_COUNT} docs, indexed {rebuild.num_docs}")
-    return FixtureStack(Index(index_dir), canonical_sources_by_uuid(store), engine, store)
+    return FixtureStack(Index(index_dir), canonical_sources_by_uuid(store), engine, store, content)

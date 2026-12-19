@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from atlas.indexing.index import Index
     from atlas.query.ast import Query
 
-__all__ = ["SearchMethod", "SearchResult", "search", "top_k"]
+__all__ = ["SearchMethod", "SearchResult", "matched_documents", "search", "top_k"]
 
 
 class SearchMethod(Enum):
@@ -74,6 +74,23 @@ class SearchResult:
     explanation: Explanation | None
 
 
+def matched_documents(
+    index: Index,
+    query: str,
+    *,
+    analyzer: Analyzer | None = None,
+) -> tuple[uuid.UUID, ...]:
+    """The full candidate tuple for ``query``: parse + Boolean evaluation.
+
+    The exact code path :func:`search` uses internally (ADR 016), exposed
+    so callers can intersect candidates with metadata filters *before*
+    ranking without evaluating twice.
+    """
+    resolved_analyzer = query_analyzer() if analyzer is None else analyzer
+    ast = parse_query(query)
+    return BooleanEvaluator(index, resolved_analyzer).evaluate(ast)
+
+
 def search(
     index: Index,
     query: str,
@@ -85,12 +102,18 @@ def search(
     timestamps: Mapping[uuid.UUID, datetime.datetime] | None = None,
     now: datetime.datetime | None = None,
     explain: bool = False,
+    candidates: Sequence[uuid.UUID] | None = None,
 ) -> list[SearchResult]:
     """Run ``query`` against ``index`` and return up to ``k`` results.
 
     Raises ``QuerySyntaxError`` for malformed queries and ``ValueError``
     for ``k <= 0``. The retrieval core never imports the ingestion
     store: freshness arrives only through ``timestamps``/``now``.
+
+    ``candidates`` (ADR 016) overrides the candidate set: when given,
+    the Boolean evaluation step is skipped and scoring runs over exactly
+    these documents - filters applied before ranking cannot distort the
+    ranking. ``None`` (default) keeps the Phase 4 behavior byte-for-byte.
     """
     if k <= 0:
         raise ValueError(f"k must be positive, got {k}")
@@ -98,7 +121,10 @@ def search(
     resolved_analyzer = query_analyzer() if analyzer is None else analyzer
     method_name = SearchMethod(method).value
     ast = parse_query(query)
-    candidates = BooleanEvaluator(index, resolved_analyzer).evaluate(ast)
+    if candidates is None:
+        candidates = BooleanEvaluator(index, resolved_analyzer).evaluate(ast)
+    else:
+        candidates = tuple(candidates)
 
     if method_name == SearchMethod.BOOLEAN.value:
         # No scoring: matched documents in doc-UUID order, score 0.0.

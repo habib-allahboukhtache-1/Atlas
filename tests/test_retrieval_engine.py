@@ -27,7 +27,13 @@ from atlas.query.parser import QuerySyntaxError
 from atlas.ranking.bm25 import BM25Config, BM25Ranker
 from atlas.ranking.config import RankingConfig
 from atlas.ranking.scoring import ScoringTerm
-from atlas.retrieval.engine import SearchMethod, SearchResult, search, top_k
+from atlas.retrieval.engine import (
+    SearchMethod,
+    SearchResult,
+    matched_documents,
+    search,
+    top_k,
+)
 from tests.test_indexing_builder import REFERENCE_CORPUS, doc_uuid
 
 if TYPE_CHECKING:
@@ -235,6 +241,34 @@ def test_top_k_tie_breaks_by_uuid_ascending() -> None:
 def test_top_k_rejects_non_positive_k() -> None:
     with pytest.raises(ValueError):
         top_k([], 0)
+
+
+# --- ADR 016 additive surface: matched_documents + candidates override -----------------
+
+
+def test_matched_documents_equals_boolean_candidates(reference_index: Index) -> None:
+    matched = matched_documents(reference_index, "cat", analyzer=ANALYZER)
+    boolean = search(reference_index, "cat", "boolean", analyzer=ANALYZER, k=100)
+    assert matched == tuple(result.doc for result in boolean)
+
+
+def test_candidates_override_restricts_set_and_preserves_scores(reference_index: Index) -> None:
+    unfiltered = {
+        result.doc: result.score
+        for result in search(reference_index, "cat", "bm25", analyzer=ANALYZER)
+    }
+    subset = (doc_uuid("D1"), doc_uuid("D3"))
+    filtered = search(reference_index, "cat", "bm25", analyzer=ANALYZER, candidates=subset)
+    # Only the subset is ranked; scores are exactly the unfiltered ones
+    # (BM25 and the signals are per-document, so filtering changes the
+    # set, never a surviving score).
+    assert [result.doc for result in filtered] == [doc_uuid("D3"), doc_uuid("D1")]
+    for result in filtered:
+        assert result.score == unfiltered[result.doc]
+
+
+def test_candidates_override_empty_matches_nothing(reference_index: Index) -> None:
+    assert search(reference_index, "cat", "bm25", analyzer=ANALYZER, candidates=()) == []
 
 
 # --- errors and edge cases -------------------------------------------------------------

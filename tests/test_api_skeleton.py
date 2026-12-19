@@ -11,39 +11,18 @@ import uuid
 from typing import TYPE_CHECKING
 
 import pytest
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 from fastapi.testclient import TestClient
 
 from atlas.analysis.tokens import Token, TokenStream
 from atlas.api import create_app
 from atlas.config import isolated_settings
 from atlas.indexing.index import Index
-from tests.evaluation_support import FIXTURE_DOC_COUNT, build_fixture_stack
+from tests.evaluation_support import FIXTURE_DOC_COUNT
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from tests.evaluation_support import FixtureStack
-
-
-@pytest.fixture()
-def stack(tmp_path: Path) -> Iterator[FixtureStack]:
-    built = build_fixture_stack(tmp_path)
-    yield built
-    built.dispose()
-
-
-@pytest.fixture()
-def client(stack: FixtureStack) -> TestClient:
-    app = create_app(
-        settings=isolated_settings(),
-        store=stack.store,
-        index=stack.index,
-        engine=stack.engine,
-    )
-    return TestClient(app)
 
 
 def test_health_returns_ok(client: TestClient) -> None:
@@ -81,6 +60,7 @@ def test_cors_allows_configured_origin_only(stack: FixtureStack) -> None:
         store=stack.store,
         index=stack.index,
         engine=stack.engine,
+        content=stack.content,
     )
     with TestClient(app) as allowed:
         response = allowed.get("/api/v1/health", headers={"Origin": "http://localhost:3000"})

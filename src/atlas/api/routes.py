@@ -7,11 +7,17 @@ storage logic lives here.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
-from atlas.api.schemas import FieldStatsResponse, IndexStatsResponse
+from atlas.api.schemas import (
+    FieldStatsResponse,
+    IndexStatsResponse,
+    SearchRequest,
+    SearchResponse,
+)
+from atlas.api.search_service import run_search
 
 if TYPE_CHECKING:
     from atlas.api.services import Services
@@ -43,3 +49,37 @@ def index_stats(request: Request) -> IndexStatsResponse:
             for name, field in sorted(stats.fields.items())
         },
     )
+
+
+@router.get(
+    "/search",
+    response_model=SearchResponse,
+    tags=["search"],
+    summary="Search the index (BM25 by default)",
+)
+def search_get(
+    request: Request,
+    query: str = Query(min_length=1, description="The user's query text."),
+    method: Literal["boolean", "tfidf", "bm25", "bm25f"] = Query(
+        default="bm25", description="Retrieval method (Phase 4 surface)."
+    ),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1),
+    explain: bool = Query(default=False, description="Attach the score breakdown."),
+) -> SearchResponse:
+    services: Services = request.app.state.services
+    return run_search(
+        services,
+        SearchRequest(query=query, method=method, page=page, page_size=page_size, explain=explain),
+    )
+
+
+@router.post(
+    "/search",
+    response_model=SearchResponse,
+    tags=["search"],
+    summary="Search the index (JSON body flavor)",
+)
+def search_post(request: Request, body: SearchRequest) -> SearchResponse:
+    services: Services = request.app.state.services
+    return run_search(services, body)

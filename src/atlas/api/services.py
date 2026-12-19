@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
     from atlas.config import AtlasSettings
     from atlas.indexing.index import Index
+    from atlas.ingestion.content_store import ContentStore
     from atlas.ingestion.store import SqlDocumentStore
 
 __all__ = ["Services"]
@@ -28,6 +29,7 @@ class Services:
     settings: AtlasSettings
     store: SqlDocumentStore
     index: Index
+    content: ContentStore
     engine: sa.Engine | None = field(default=None, repr=False)
     """Owns the engine for disposal when the app built it itself."""
 

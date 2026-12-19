@@ -20,10 +20,16 @@ ingestion store").
   - `matched_documents(index, query, *, analyzer)` -> the full
     candidate tuple (parse + boolean evaluation, same code path as
     `search()`);
-  - `search(..., allowed: frozenset[uuid.UUID] | None = None)`: when
-    given, candidates are intersected with `allowed` **before**
-    scoring, so scores, signals and top-K are computed over exactly
-    the visible set - filters cannot distort ranking.
+  - `search(..., candidates: Sequence[uuid.UUID] | None = None)`:
+    when given, the Boolean evaluation step is skipped and scoring runs
+    over exactly these documents (the caller - the API service -
+    already computed candidates via `matched_documents` and applied
+    filters, so re-intersecting would be wasteful). Scores, signals and
+    top-K are computed over exactly the visible set: filters cannot
+    distort ranking. `None` keeps Phase 4 behavior byte-for-byte.
+    (Correction note: this ADR first sketched an `allowed=`
+    intersection parameter; the `candidates=` override is the simpler
+    equivalent given the service owns the candidate step.)
   The API service: adapt query (ADR 013 rules) -> `matched_documents`
   -> filter candidates by document metadata -> `search(allowed=...)`
   -> true total = len(filtered set). Pagination slices the ranked

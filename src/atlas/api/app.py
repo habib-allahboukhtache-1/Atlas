@@ -21,6 +21,7 @@ from atlas.api.schemas import HealthResponse
 from atlas.api.services import Services
 from atlas.config import load_settings
 from atlas.indexing.index import Index
+from atlas.ingestion.content_store import ContentStore
 from atlas.ingestion.store import SqlDocumentStore
 
 if TYPE_CHECKING:
@@ -38,13 +39,15 @@ def create_app(
     settings: AtlasSettings | None = None,
     store: SqlDocumentStore | None = None,
     index: Index | None = None,
+    content: ContentStore | None = None,
     engine: sa.Engine | None = None,
 ) -> FastAPI:
     """Build the API application.
 
-    Any of ``store``/``index``/``engine`` may be injected (tests);
-    whatever is missing is constructed from ``settings`` (default:
-    ``load_settings()``). The app disposes an engine it created itself.
+    Any of ``store``/``index``/``content``/``engine`` may be injected
+    (tests); whatever is missing is constructed from ``settings``
+    (default: ``load_settings()``). The app disposes an engine it
+    created itself.
     """
     resolved = load_settings() if settings is None else settings
     # An engine is only built when the store was not injected: tests pass
@@ -56,10 +59,14 @@ def create_app(
     assert engine is not None  # mypy: needs_storage implies engine is built
     resolved_store = store if store is not None else SqlDocumentStore(engine)
     resolved_index = index if index is not None else Index(resolved.storage.index_dir)
+    resolved_content = (
+        content if content is not None else ContentStore(resolved.storage.data_dir / "content")
+    )
     services = Services(
         settings=resolved,
         store=resolved_store,
         index=resolved_index,
+        content=resolved_content,
         engine=engine if owns_engine else None,
     )
 
