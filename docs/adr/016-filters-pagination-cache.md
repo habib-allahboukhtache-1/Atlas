@@ -48,6 +48,18 @@ ingestion store").
   only correctness rule; staleness within one version is impossible
   because search is deterministic. Multi-process consistency is out
   of scope (single-process v0.1; Redis-scale caching is Phase 8+).
+  (Amendment, same day: the first implementation cached the whole
+  rendered response, which went stale when a cleaned body file was
+  deleted without a re-index - snippets are read from the content
+  store, which can change independently of the index version, and the
+  A4 honesty rule (missing/corrupt body -> null snippet, never a
+  fabricated passage) must hold on cache hits too. The cache now
+  stores the engine's ranking snapshot - post-filter `total`, the page
+  of engine `SearchResult`s, highlight stems, and the query anatomy,
+  all deterministic within one version; cards and snippets are
+  rebuilt from the live store on every hit, and a hit's `took_ms`
+  measures that rebuild, never the original miss's latency re-served
+  as fresh work.)
 
 ## Consequences
 

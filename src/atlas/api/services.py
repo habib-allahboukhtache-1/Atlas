@@ -16,7 +16,9 @@ from atlas.query.log import QueryLog
 if TYPE_CHECKING:
     import sqlalchemy as sa
 
+    from atlas.api.cache import SearchCache
     from atlas.api.query_layer import QueryLayer
+    from atlas.api.search_service import RankingSnapshot
     from atlas.config import AtlasSettings
     from atlas.indexing.index import Index
     from atlas.ingestion.content_store import ContentStore
@@ -35,6 +37,9 @@ class Services:
     content: ContentStore
     query_layer: QueryLayer | None = None
     """Vocabulary structures; rebuilt when the index version changes (ADR 015)."""
+
+    search_cache: SearchCache[RankingSnapshot] | None = None
+    """In-process search cache; built lazily from ``cache_max_entries`` (ADR 016)."""
 
     query_log: QueryLog = field(default_factory=QueryLog)
     """In-process popular-query log feeding autocomplete (ADR 015)."""

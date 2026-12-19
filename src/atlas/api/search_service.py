@@ -5,12 +5,15 @@ layer - none of them reimplements retrieval:
 
 - :func:`run_search` owns the whole search request path: enforce the
   configured limits (query length, page size, result window -
-  violations are honest 422s, never silent truncation), adapt plain
-  word runs with spelling correction and expansion while explicit
-  boolean syntax goes to the parser untouched, compute candidates
-  with the Phase 4 code path (A6 intersects filters here, before
-  ranking), rank via ``search(candidates=...)``, and shape typed
-  responses whose scores are the engine's, unchanged;
+  violations are honest 422s, never silent truncation), serve the
+  in-process cache's ranking when the index version is unchanged and
+  re-render cards against the live store on every hit (ADR 016),
+  adapt plain word runs with spelling correction and expansion while
+  explicit boolean syntax goes to the parser untouched, compute
+  candidates with the Phase 4 code path, intersect the metadata
+  filters before any scoring (ADR 016), rank via
+  ``search(candidates=...)``, and shape typed responses whose scores
+  are the engine's, unchanged;
 - :func:`suggest` runs the same correction pipeline without searching
   ("did you mean" before the user commits);
 - :func:`complete` merges trie completions with popular past queries.
@@ -24,14 +27,17 @@ from __future__ import annotations
 
 import time
 import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from atlas.analysis.analyzer import query_analyzer
+from atlas.api.cache import SearchCache
 from atlas.api.errors import (
     CODE_NOT_FOUND,
     CODE_VALIDATION_ERROR,
     ApiError,
 )
+from atlas.api.filters import DocumentFilters, apply_filters
 from atlas.api.query_layer import QueryLayer
 from atlas.api.rendering import result_item
 from atlas.api.schemas import (
@@ -59,18 +65,40 @@ from atlas.retrieval.engine import SearchMethod, matched_documents, search
 
 if TYPE_CHECKING:
     from atlas.api.services import Services
+    from atlas.retrieval.engine import SearchResult
 
 __all__ = [
+    "RankingSnapshot",
     "complete",
     "doc_uuid_of",
     "query_layer_for",
     "run_search",
+    "search_cache_for",
     "suggest",
 ]
 
 # Upper bound on autocomplete requests; the trie walk is cheap, but an
 # unbounded limit would make the response size (and latency) caller-driven.
 _MAX_COMPLETIONS = 20
+
+
+@dataclass(frozen=True, slots=True)
+class RankingSnapshot:
+    """What the cache holds: the engine's ranking, never rendered cards.
+
+    ADR 016 amendment: the index version gates the *ranking* only.
+    Metadata rows and cleaned body files can change without a
+    re-index, so cards and snippets are rebuilt from the live store on
+    every hit - a body file deleted since the miss yields a null
+    snippet, exactly as A4 requires, even though the cache still holds
+    the ranking. ``anatomy`` is safe to cache: it is derived from the
+    query and the per-version query layer only.
+    """
+
+    total: int
+    results: tuple[SearchResult, ...]
+    stems: frozenset[str]
+    anatomy: QueryAnatomy
 
 
 def query_layer_for(services: Services) -> QueryLayer:
@@ -87,6 +115,20 @@ def query_layer_for(services: Services) -> QueryLayer:
     return layer
 
 
+def search_cache_for(services: Services) -> SearchCache[RankingSnapshot]:
+    """The live search cache, built from settings on first use (ADR 016).
+
+    The cache itself enforces the only correctness rule there is: the
+    index manifest version rides in every key, and a version change
+    drops all entries.
+    """
+    cache: SearchCache[RankingSnapshot] | None = services.search_cache
+    if cache is None:
+        cache = SearchCache(services.settings.api.cache_max_entries)
+        services.search_cache = cache
+    return cache
+
+
 def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     """Execute one search request end to end (see module docstring)."""
     api = services.settings.api
@@ -95,6 +137,20 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     started = time.perf_counter()
     analyzer = query_analyzer()
     services.query_log.record(normalize_text(request.query))
+
+    # ADR 016: the full request (query, method, page, filters, explain)
+    # plus the index version is the key; a version change drops every
+    # entry inside the cache, so a hit here is always same-version.
+    cache = search_cache_for(services)
+    version = services.index.manifest_version
+    cache_key = f"{version}:{request.model_dump_json()}"
+    cached = cache.get(cache_key, version)
+    if cached is not None:
+        # The ranking is cached, the rendering is not: cards and
+        # snippets are rebuilt from the live store on every hit, so a
+        # body file deleted since the miss yields a null snippet (A4),
+        # and took_ms measures this request's real work.
+        return _render(services, request, cached, started)
 
     if has_explicit_syntax(request.query):
         # Deliberate syntax: parsed as-is; a syntax error surfaces as a
@@ -116,7 +172,9 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
         adapted = True
         if processed is None:
             # Stop-word-only or empty after analysis: honest zero result.
-            return _empty_response(request, started)
+            snapshot = _empty_snapshot(request)
+            cache.put(cache_key, version, snapshot)
+            return _render(services, request, snapshot, started)
         effective = processed.effective
         corrections = [
             Correction(original=c.original, corrected=c.corrected) for c in processed.corrections
@@ -126,7 +184,10 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
         ]
 
     candidates = matched_documents(services.index, effective, analyzer=analyzer)
-    # A6 (filters) intersects `candidates` here, before any scoring.
+    # ADR 016: metadata filters intersect the candidate set before any
+    # scoring - `total` is the true post-filter total, and the ranking
+    # runs over exactly the visible set, so filtering cannot distort it.
+    candidates = apply_filters(services, candidates, _filters_of(request))
     total = len(candidates)
 
     # One parse serves the anatomy's phrases and the snippet highlighter;
@@ -145,12 +206,6 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     )
     page_results = ranked[(request.page - 1) * request.page_size : window]
 
-    items: list[ResultItem] = []
-    for result in page_results:
-        item = result_item(services, result, stems, analyzer)
-        if item is not None:
-            items.append(item)
-
     anatomy = QueryAnatomy(
         original=request.query,
         effective=effective,
@@ -164,15 +219,14 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
         expansions=expansions,
     )
 
-    return SearchResponse(
-        query=anatomy,
-        method=request.method,
+    snapshot = RankingSnapshot(
         total=total,
-        page=request.page,
-        page_size=request.page_size,
-        took_ms=round((time.perf_counter() - started) * 1000.0, 3),
-        results=items,
+        results=tuple(page_results),
+        stems=stems,
+        anatomy=anatomy,
     )
+    cache.put(cache_key, version, snapshot)
+    return _render(services, request, snapshot, started)
 
 
 def suggest(services: Services, query: str) -> SuggestionResponse:
@@ -241,6 +295,17 @@ def complete(services: Services, prefix: str, limit: int) -> AutocompleteRespons
 # --- internals ---------------------------------------------------------------------
 
 
+def _filters_of(request: SearchRequest) -> DocumentFilters:
+    """The request's filter fields as one immutable filter object (ADR 016)."""
+    return DocumentFilters(
+        domain=request.domain,
+        date_from=request.date_from,
+        date_to=request.date_to,
+        content_kind=request.content_kind,
+        language=request.language,
+    )
+
+
 def _enforce_limits(
     request: SearchRequest, max_length: int, max_page_size: int, max_window: int
 ) -> None:
@@ -256,10 +321,13 @@ def _enforce_limits(
         )
 
 
-def _empty_response(request: SearchRequest, started: float) -> SearchResponse:
-    """Zero-result response for queries with no analyzable terms."""
-    return SearchResponse(
-        query=QueryAnatomy(
+def _empty_snapshot(request: SearchRequest) -> RankingSnapshot:
+    """Zero-result snapshot for queries with no analyzable terms."""
+    return RankingSnapshot(
+        total=0,
+        results=(),
+        stems=frozenset(),
+        anatomy=QueryAnatomy(
             original=request.query,
             effective="",
             adapted=True,
@@ -268,12 +336,37 @@ def _empty_response(request: SearchRequest, started: float) -> SearchResponse:
             corrections=[],
             expansions=[],
         ),
+    )
+
+
+def _render(
+    services: Services,
+    request: SearchRequest,
+    snapshot: RankingSnapshot,
+    started: float,
+) -> SearchResponse:
+    """Shape a ranking snapshot into a response against the live store.
+
+    Runs on the miss path (after caching) and on every hit: metadata
+    and snippets always reflect the store as it is *now* (ADR 016
+    amendment - the index version gates ranking, not content), and
+    ``took_ms`` measures this request's real work, never a re-served
+    measurement from the original miss.
+    """
+    analyzer = query_analyzer()
+    items: list[ResultItem] = []
+    for result in snapshot.results:
+        item = result_item(services, result, snapshot.stems, analyzer)
+        if item is not None:
+            items.append(item)
+    return SearchResponse(
+        query=snapshot.anatomy,
         method=request.method,
-        total=0,
+        total=snapshot.total,
         page=request.page,
         page_size=request.page_size,
         took_ms=round((time.perf_counter() - started) * 1000.0, 3),
-        results=[],
+        results=items,
     )
 
 

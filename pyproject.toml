@@ -67,6 +67,15 @@ select = [
     "RUF", # ruff-specific rules
 ]
 
+[tool.ruff.lint.flake8-bugbear]
+# B008 ignores parameters annotated with immutable types, but ruff's
+# whitelist is builtins-only - a genuinely immutable `datetime.date`
+# still trips it. FastAPI's Query() is a sentinel factory evaluated once
+# at import time by design (it returns a FieldInfo marker, never a
+# mutable default), so mark it as an allowed call. Add other FastAPI
+# factories (Depends, Body, ...) here only if they are introduced.
+extend-immutable-calls = ["fastapi.Query"]
+
 [tool.ruff.format]
 quote-style = "double"
 

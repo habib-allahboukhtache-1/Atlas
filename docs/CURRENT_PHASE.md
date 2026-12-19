@@ -32,7 +32,7 @@ Every number shown in the UI comes from the real API.
   configurable and independently tested; corrections/expansions are
   always visible in the response and removable.
 - **ADR 016**: filters applied **before ranking** (exact, consistent):
-  additive engine surface (`matched_documents`, `allowed=` on
+  additive engine surface (`matched_documents`, `candidates=` on
   `search()`) so the existing behavior is untouched; pagination over
   the filtered candidate set with a true total. In-process LRU cache
   keyed by the full request, invalidated when the index version
@@ -76,9 +76,12 @@ Every number shown in the UI comes from the real API.
       (metadata + content), `GET /api/v1/documents/{id}/similar`
       (lexical: top document terms as a BM25 query, marked
       `"lexical": true`).
-- [ ] **A6 — cache + filters**: in-process cache with index-version
-      invalidation; filters (domain, date range, document type,
-      language) applied consistently with ranking (ADR 016).
+- [x] **A6 — cache + filters**: in-process LRU cache with
+      index-version invalidation; filters (domain, date range,
+      document type, language) applied consistently with ranking
+      (ADR 016, amended: the cache stores the engine's ranking
+      snapshot and re-renders cards/snippets from the live store on
+      every hit, so A4 honesty holds on cache hits too).
 - [ ] **A7 — latency smoke test** (real numbers only, generous
       regression bound), full Part A check (ruff, mypy, pytest),
       checkpoint note here.
@@ -153,6 +156,22 @@ Each line: real commit, real test/lint state at that commit.
   constant; no content at all -> honest empty list). Shared result
   shaping extracted to `src/atlas/api/rendering.py`. ruff + mypy
   --strict clean (141 files), 820 passed, 4 skipped.
+- A6 — cache + filters (this line ships in the A6 commit):
+  in-process LRU `SearchCache` keyed by the full request plus the
+  index manifest version - a version change drops every entry;
+  metadata filters (domain, date range, content type, language)
+  intersect the candidate set before any scoring, so `total` is the
+  true post-filter total and filtered scores are the engine's,
+  unchanged (pinned exactly to direct `search()` calls). ADR 016
+  amended same-day: the first cut cached the whole rendered response
+  and served stale snippets when a body file was deleted without a
+  re-index; the cache now stores the engine's ranking snapshot and
+  re-renders cards/snippets from the live store on every hit, so the
+  A4 honesty rule (missing/corrupt body -> `snippet: null`) holds on
+  cache hits too. Also: ruff B008 `extend-immutable-calls` for
+  `fastapi.Query` (sentinel factory, immutable by design - the
+  `date | None = Query(...)` filter params were false positives).
+  ruff + mypy --strict clean (144 files), 838 passed, 4 skipped.
 
 ## Exit Gate
 

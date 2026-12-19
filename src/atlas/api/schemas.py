@@ -7,7 +7,7 @@ the real values - everything is filled from real engine/index state.
 
 from __future__ import annotations
 
-from datetime import datetime  # noqa: TC003 - Pydantic resolves annotations at runtime
+from datetime import date, datetime  # noqa: TC003 - Pydantic resolves annotations at runtime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -196,7 +196,15 @@ class ResultItem(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    """``POST /api/v1/search`` body (GET uses the same fields as params)."""
+    """``POST /api/v1/search`` body (GET uses the same fields as params).
+
+    The optional filters (ADR 016) are applied to the candidate set
+    *before* ranking, so ``total`` is the true post-filter total and
+    filtering can never distort the scores. All present filters
+    combine with AND; a query filtered down to nothing is an honest
+    empty page, never an error and never a fallback to unfiltered
+    results.
+    """
 
     query: str = Field(min_length=1, description="The user's query text.")
     method: Literal["boolean", "tfidf", "bm25", "bm25f"] = Field(
@@ -205,6 +213,25 @@ class SearchRequest(BaseModel):
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=10, ge=1)
     explain: bool = Field(default=False, description="Attach the score breakdown.")
+    domain: str | None = Field(
+        default=None,
+        description="Domain filter: host of the source (scheme for scheme-only "
+        "sources, e.g. 'scifact'). Exact match, case-insensitive.",
+    )
+    date_from: date | None = Field(
+        default=None,
+        description="Inclusive earliest published day (UTC); undated documents "
+        "never match a date filter.",
+    )
+    date_to: date | None = Field(
+        default=None,
+        description="Inclusive latest published day (UTC); undated documents "
+        "never match a date filter.",
+    )
+    content_kind: str | None = Field(
+        default=None, description="Content type filter, e.g. 'text/html'."
+    )
+    language: str | None = Field(default=None, description="Language filter, e.g. 'en'.")
 
 
 class SearchResponse(BaseModel):

@@ -7,6 +7,7 @@ storage logic lives here.
 
 from __future__ import annotations
 
+from datetime import date  # noqa: TC003 - FastAPI resolves annotations at runtime
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -71,11 +72,31 @@ def search_get(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1),
     explain: bool = Query(default=False, description="Attach the score breakdown."),
+    domain: str | None = Query(
+        default=None, description="Domain filter (ADR 016); exact match, case-insensitive."
+    ),
+    date_from: date | None = Query(
+        default=None, description="Inclusive earliest published day (UTC)."
+    ),
+    date_to: date | None = Query(default=None, description="Inclusive latest published day (UTC)."),
+    content_kind: str | None = Query(default=None, description="Content type, e.g. 'text/html'."),
+    language: str | None = Query(default=None, description="Language, e.g. 'en'."),
 ) -> SearchResponse:
     services: Services = request.app.state.services
     return run_search(
         services,
-        SearchRequest(query=query, method=method, page=page, page_size=page_size, explain=explain),
+        SearchRequest(
+            query=query,
+            method=method,
+            page=page,
+            page_size=page_size,
+            explain=explain,
+            domain=domain,
+            date_from=date_from,
+            date_to=date_to,
+            content_kind=content_kind,
+            language=language,
+        ),
     )
 
 
