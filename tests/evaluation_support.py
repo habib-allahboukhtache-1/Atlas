@@ -33,9 +33,17 @@ FIXTURE_DOC_COUNT = 28
 class FixtureStack:
     """An open index plus its uuid -> canonical_source map."""
 
-    def __init__(self, index: Index, doc_ids: dict[uuid.UUID, str], engine: sa.Engine) -> None:
+    def __init__(
+        self,
+        index: Index,
+        doc_ids: dict[uuid.UUID, str],
+        engine: sa.Engine,
+        store: SqlDocumentStore | None = None,
+    ) -> None:
         self.index = index
         self.doc_ids = doc_ids
+        self.store = store
+        self.engine = engine
         self._engine = engine
 
     def dispose(self) -> None:
@@ -56,4 +64,4 @@ def build_fixture_stack(root: Path) -> FixtureStack:
     rebuild = rebuild_index(store, content, index_dir)
     if rebuild.num_docs != FIXTURE_DOC_COUNT:
         raise RuntimeError(f"expected {FIXTURE_DOC_COUNT} docs, indexed {rebuild.num_docs}")
-    return FixtureStack(Index(index_dir), canonical_sources_by_uuid(store), engine)
+    return FixtureStack(Index(index_dir), canonical_sources_by_uuid(store), engine, store)

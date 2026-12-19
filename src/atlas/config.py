@@ -48,6 +48,30 @@ class StorageConfig(BaseModel):
     )
 
 
+class ApiSettings(BaseModel):
+    """HTTP API settings (ADR 014, ADR 015, ADR 016)."""
+
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000"],
+        description="Allowed CORS origins; the dev frontend only. Never '*' by default.",
+    )
+    max_query_length: int = Field(default=512, gt=0, description="Hard query length limit.")
+    max_page_size: int = Field(default=50, gt=0, description="Hard results-per-page limit.")
+    max_result_window: int = Field(
+        default=1_000, gt=0, description="page * page_size may not exceed this."
+    )
+    cache_max_entries: int = Field(
+        default=256, gt=0, description="In-process search cache size (ADR 016)."
+    )
+    spellcheck_enabled: bool = Field(default=True, description="BK-tree spelling correction.")
+    spellcheck_max_distance: int = Field(default=2, ge=1, le=3)
+    synonyms_enabled: bool = Field(default=True, description="Synonym/query expansion.")
+    synonyms_path: Path | None = Field(
+        default=None, description="Synonym JSON file; absent file means no expansion."
+    )
+    autocomplete_enabled: bool = Field(default=True, description="Term-trie autocomplete.")
+
+
 class EvalConfig(BaseModel):
     """Evaluation settings (runner implemented in Phase 5)."""
 
@@ -76,6 +100,7 @@ class AtlasSettings(BaseSettings):
     ranking: RankingWeights = Field(default_factory=RankingWeights)
     storage: StorageConfig = Field(default_factory=StorageConfig)
     evaluation: EvalConfig = Field(default_factory=EvalConfig)
+    api: ApiSettings = Field(default_factory=ApiSettings)
 
     def to_run_config(self) -> dict[str, Any]:
         """Deterministic dict for embedding into evaluation reports."""
@@ -98,4 +123,5 @@ def isolated_settings() -> AtlasSettings:
         ranking=RankingWeights(),
         storage=StorageConfig(),
         evaluation=EvalConfig(),
+        api=ApiSettings(),
     )

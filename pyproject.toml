@@ -11,6 +11,11 @@ dependencies = [
     "sqlalchemy>=2.0",  # typed metadata storage (ADR 005; infrastructure, not search logic)
     "alembic>=1.13",  # schema migrations from day one (ADR 005)
     "psycopg[binary]>=3.1",  # PostgreSQL driver (ADR 005)
+    # HTTP transport only (AGENTS.md rule 1 permits external libraries
+    # for HTTP): typed Pydantic request/response models + OpenAPI docs
+    # (ADR 014). No search logic lives here.
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
 ]
 
 [project.optional-dependencies]

@@ -111,6 +111,7 @@ class Index:
         self._compressed = compressed
         self._names: list[str] = []
         self._commit_no = 0  # manifest version: increases by 1 per commit
+        self._commit_hash = ""  # blake2b of the canonical manifest body
         self._segments: list[Segment] = []
         # doc uuid -> winning segment position, or None when tombstoned.
         self._owners: dict[uuid.UUID, int | None] = {}
@@ -137,6 +138,20 @@ class Index:
     def segment_count(self) -> int:
         """Number of segments listed in the manifest."""
         return len(self._segments)
+
+    @property
+    def manifest_version(self) -> int:
+        """Manifest version: 0 before the first commit, +1 per commit.
+
+        A cheap, stable identity for caches and vocabulary structures
+        (ADR 016): any change to the index changes this number.
+        """
+        return self._commit_no
+
+    @property
+    def commit_hash(self) -> str:
+        """Blake2b hash of the canonical manifest body (empty pre-first-commit)."""
+        return self._commit_hash
 
     def segment_paths(self) -> list[Path]:
         """Segment file paths in commit order (oldest first)."""
@@ -349,6 +364,7 @@ class Index:
         commit_hash = hashlib.blake2b(
             canonical.encode("utf-8"), digest_size=_CHECKSUM_SIZE
         ).hexdigest()
+        self._commit_hash = commit_hash
         payload = json.dumps(
             {
                 "version": self._commit_no,
@@ -396,6 +412,7 @@ class Index:
             raise IndexCorruptionError("manifest commit_hash mismatch")
         self._names = list(names)
         self._commit_no = version
+        self._commit_hash = commit_hash
         self._load_segments()
 
     @staticmethod
