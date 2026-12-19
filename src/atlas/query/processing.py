@@ -28,12 +28,18 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from atlas.analysis.analyzer import Analyzer
+    from atlas.query.spellcheck import SpellChecker
+    from atlas.query.synonyms import SynonymMap
 
 __all__ = [
+    "ProcessedQuery",
     "SurfaceToken",
+    "TermCorrection",
+    "TermExpansion",
     "adapt_natural_language",
     "has_explicit_syntax",
     "normalize_text",
+    "process_query",
     "surface_tokens",
 ]
 
@@ -76,24 +82,131 @@ class SurfaceToken:
     position: int
 
 
-def adapt_natural_language(query: str, analyzer: Analyzer) -> str | None:
-    """Turn a plain word run into an OR-joined query (ADR 013 rules).
+@dataclass(frozen=True, slots=True)
+class TermCorrection:
+    """One spelling correction: what the user typed vs what is searched.
 
-    Analyzer terms, deduplicated in first-seen order, ``" OR "``-joined
-    - forgiving matching for natural-language questions instead of an
-    all-terms-required implicit AND. Returns ``None`` when no terms
-    survive analysis (stop-word-only or empty queries): an honest zero
-    result, never an error.
+    ``original`` is the analyzed surface word (pre-stemming, what the
+    user's fingers produced); ``corrected`` is the index term the
+    effective query actually carries. The UI shows "showing results
+    for ..." from this pair and can undo it.
+    """
+
+    original: str
+    corrected: str
+
+
+@dataclass(frozen=True, slots=True)
+class TermExpansion:
+    """One synonym expansion: a source term and the terms it added.
+
+    ``variants`` lists exactly the OR terms added to the effective
+    query (already deduplicated against the query's own terms), so the
+    UI can remove an expansion by removing those terms.
+    """
+
+    term: str
+    variants: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessedQuery:
+    """The full effect of query processing, nothing hidden.
+
+    ``effective`` is the OR-joined query the engine searches;
+    ``corrections`` and ``expansions`` record every change made to get
+    there, in first-seen order.
+    """
+
+    effective: str
+    corrections: tuple[TermCorrection, ...]
+    expansions: tuple[TermExpansion, ...]
+
+
+def process_query(
+    query: str,
+    analyzer: Analyzer,
+    *,
+    spellchecker: SpellChecker | None = None,
+    synonyms: SynonymMap | None = None,
+) -> ProcessedQuery | None:
+    """Run the ADR 015 pipeline over a plain word run.
+
+    Two passes over the surviving analyzed words (surface form + stem
+    from :func:`surface_tokens`), so every claim in the response is
+    true of the final query:
+
+    1. pass one - the query's own terms: when a ``spellchecker`` is
+       given and a stem is not an index term, replace it with the best
+       BK-tree candidate (within ``max_distance``) and record the
+       correction;
+    2. pass two - expansion: when a ``synonyms`` map has one of the
+       query's terms, add its (stemmed) variants as extra OR terms,
+       recording the expansion only for variants that were genuinely
+       new (a variant the user already typed is never claimed);
+    3. join: the terms, deduplicated in first-seen order, ``" OR "``-
+       joined (the ADR 013 rules - forgiving matching, never implicit
+       AND).
+
+    Returns ``None`` when no terms survive analysis (stop-word-only or
+    empty queries): an honest zero result, never an error.
     """
     terms: list[str] = []
     seen: set[str] = set()
-    for token in analyzer.analyze(query):
-        if token.text not in seen:
-            seen.add(token.text)
-            terms.append(token.text)
+    corrections: list[TermCorrection] = []
+
+    def add(term: str) -> bool:
+        """Add ``term`` unless duplicate; report whether it was new."""
+        if term and term not in seen:
+            seen.add(term)
+            terms.append(term)
+            return True
+        return False
+
+    # Pass one: the query's own terms, spelling-corrected.
+    for token in surface_tokens(query, analyzer):
+        term = token.stem
+        if spellchecker is not None and not spellchecker.is_known(term):
+            suggestion = spellchecker.suggest(term)
+            if suggestion is not None:
+                corrections.append(TermCorrection(original=token.word, corrected=suggestion))
+                term = suggestion
+        add(term)
+
+    # Pass two: synonym expansion, honest about what it actually adds.
+    expansions: list[TermExpansion] = []
+    stemmer = analyzer.stemmer
+    if synonyms is not None:
+        for term in list(terms):
+            if term not in synonyms:
+                continue
+            variants = synonyms.variants_for(term)
+            stemmed = tuple(
+                stemmer.stem(variant) if stemmer is not None else variant for variant in variants
+            )
+            new_variants = tuple(variant for variant in stemmed if add(variant))
+            if new_variants:
+                expansions.append(TermExpansion(term=term, variants=new_variants))
+
     if not terms:
         return None
-    return " OR ".join(terms)
+    return ProcessedQuery(
+        effective=" OR ".join(terms),
+        corrections=tuple(corrections),
+        expansions=tuple(expansions),
+    )
+
+
+def adapt_natural_language(query: str, analyzer: Analyzer) -> str | None:
+    """Turn a plain word run into an OR-joined query (ADR 013 rules).
+
+    The no-correction, no-expansion view of :func:`process_query`:
+    analyzer terms, deduplicated in first-seen order, ``" OR "``-joined.
+    Returns ``None`` when no terms survive analysis (stop-word-only or
+    empty queries): an honest zero result, never an error.
+    """
+    processed = process_query(query, analyzer)
+    return None if processed is None else processed.effective
 
 
 def surface_tokens(query: str, analyzer: Analyzer) -> list[SurfaceToken]:

@@ -11,9 +11,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from atlas.query.log import QueryLog
+
 if TYPE_CHECKING:
     import sqlalchemy as sa
 
+    from atlas.api.query_layer import QueryLayer
     from atlas.config import AtlasSettings
     from atlas.indexing.index import Index
     from atlas.ingestion.content_store import ContentStore
@@ -30,6 +33,12 @@ class Services:
     store: SqlDocumentStore
     index: Index
     content: ContentStore
+    query_layer: QueryLayer | None = None
+    """Vocabulary structures; rebuilt when the index version changes (ADR 015)."""
+
+    query_log: QueryLog = field(default_factory=QueryLog)
+    """In-process popular-query log feeding autocomplete (ADR 015)."""
+
     engine: sa.Engine | None = field(default=None, repr=False)
     """Owns the engine for disposal when the app built it itself."""
 

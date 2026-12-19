@@ -11,10 +11,23 @@ from atlas.query.processing import (
     adapt_natural_language,
     has_explicit_syntax,
     normalize_text,
+    process_query,
     surface_tokens,
 )
+from atlas.query.spellcheck import SpellChecker
+from atlas.query.synonyms import SynonymMap
+from atlas.query.vocabulary import Vocabulary
 
 ANALYZER = query_analyzer()
+
+# A tiny hand-built vocabulary: the analyzer stems "caz" -> "caz" and
+# "cat"/"sat"/"mat" stay themselves, so corrections are predictable.
+VOCAB = Vocabulary(
+    index_version=1,
+    terms=frozenset({"cat", "sat", "mat"}),
+    document_frequency={"cat": 1, "sat": 1, "mat": 1},
+)
+CHECKER = SpellChecker(VOCAB, max_distance=1)
 
 
 # --- normalization -------------------------------------------------------------------
@@ -78,3 +91,60 @@ def test_surface_tokens_carry_word_stem_and_gap_positions() -> None:
     assert by_word["observed"].stem  # stemmed (Porter), non-empty
     for token in tokens:
         assert token.stem  # every surviving word has a stem
+
+
+# --- the full pipeline (ADR 015) --------------------------------------------------------
+
+
+def test_process_query_without_extras_is_the_adaptation() -> None:
+    # No spellchecker, no synonyms: process_query must equal the plain
+    # ADR 013 adaptation exactly (one implementation, two views).
+    processed = process_query("the cat sat on", ANALYZER)
+    assert processed is not None
+    assert processed.effective == "cat OR sat"
+    assert processed.corrections == ()
+    assert processed.expansions == ()
+    assert processed.effective == adapt_natural_language("the cat sat on", ANALYZER)
+
+
+def test_process_query_corrects_unknown_stems_and_records_it() -> None:
+    # "caz" stems to "caz", which is not an index term; distance 1 from
+    # "cat" -> corrected, and the correction is visible metadata.
+    processed = process_query("caz sat", ANALYZER, spellchecker=CHECKER)
+    assert processed is not None
+    assert processed.effective == "cat OR sat"
+    assert [(c.original, c.corrected) for c in processed.corrections] == [("caz", "cat")]
+
+
+def test_process_query_keeps_known_terms_untouched() -> None:
+    processed = process_query("cat sat", ANALYZER, spellchecker=CHECKER)
+    assert processed is not None
+    assert processed.corrections == ()
+    assert processed.effective == "cat OR sat"
+
+
+def test_process_query_expands_synonyms_and_records_variants() -> None:
+    synonyms = SynonymMap({"cat": ["mat"]})
+    processed = process_query("cat", ANALYZER, synonyms=synonyms)
+    assert processed is not None
+    assert processed.effective == "cat OR mat"
+    assert [(e.term, e.variants) for e in processed.expansions] == [("cat", ("mat",))]
+
+
+def test_process_query_deduplicates_terms_and_hides_noop_expansions() -> None:
+    synonyms = SynonymMap({"cat": ["mat"]})
+    # "mat" is already in the query: the expansion adds nothing new, so
+    # nothing is claimed in the response (variants = exactly what was added).
+    processed = process_query("cat mat", ANALYZER, spellchecker=CHECKER, synonyms=synonyms)
+    assert processed is not None
+    assert processed.effective == "cat OR mat"
+    assert processed.expansions == ()
+    # Repeated surface words collapse to one term (first-seen order).
+    repeated = process_query("cat cat", ANALYZER, spellchecker=CHECKER)
+    assert repeated is not None
+    assert repeated.effective == "cat"
+
+
+def test_process_query_returns_none_when_nothing_survives() -> None:
+    assert process_query("the a on", ANALYZER, spellchecker=CHECKER) is None
+    assert process_query("", ANALYZER, synonyms=SynonymMap({"cat": ["mat"]})) is None

@@ -12,12 +12,14 @@ from typing import TYPE_CHECKING, Literal
 from fastapi import APIRouter, Query, Request
 
 from atlas.api.schemas import (
+    AutocompleteResponse,
     FieldStatsResponse,
     IndexStatsResponse,
     SearchRequest,
     SearchResponse,
+    SuggestionResponse,
 )
-from atlas.api.search_service import run_search
+from atlas.api.search_service import complete, run_search, suggest
 
 if TYPE_CHECKING:
     from atlas.api.services import Services
@@ -83,3 +85,32 @@ def search_get(
 def search_post(request: Request, body: SearchRequest) -> SearchResponse:
     services: Services = request.app.state.services
     return run_search(services, body)
+
+
+@router.get(
+    "/suggestions",
+    response_model=SuggestionResponse,
+    tags=["search"],
+    summary="Spelling suggestions for a query, without searching",
+)
+def suggestions_get(
+    request: Request,
+    query: str = Query(min_length=1, description="The user's query text."),
+) -> SuggestionResponse:
+    services: Services = request.app.state.services
+    return suggest(services, query)
+
+
+@router.get(
+    "/autocomplete",
+    response_model=AutocompleteResponse,
+    tags=["search"],
+    summary="Prefix completions: vocabulary terms + popular past queries",
+)
+def autocomplete_get(
+    request: Request,
+    prefix: str = Query(default="", max_length=64, description="Prefix to complete."),
+    limit: int = Query(default=10, ge=1, le=20),
+) -> AutocompleteResponse:
+    services: Services = request.app.state.services
+    return complete(services, prefix, limit)

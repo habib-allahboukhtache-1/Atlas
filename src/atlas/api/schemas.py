@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 __all__ = [
+    "AutocompleteItem",
+    "AutocompleteResponse",
     "Correction",
     "ErrorResponse",
     "Expansion",
@@ -24,6 +26,7 @@ __all__ = [
     "ScoreComponentResponse",
     "SearchRequest",
     "SearchResponse",
+    "SuggestionResponse",
     "SurfaceTokenResponse",
 ]
 
@@ -105,6 +108,40 @@ class QueryAnatomy(BaseModel):
     phrases: list[str] = Field(description="Quoted phrases detected in the effective query.")
     corrections: list[Correction] = Field(description="Spelling corrections applied (ADR 015).")
     expansions: list[Expansion] = Field(description="Synonym expansions applied (ADR 015).")
+
+
+class SuggestionResponse(BaseModel):
+    """``GET /api/v1/suggestions``: what a query *would* be corrected to.
+
+    Same pipeline as search, without searching: the UI can offer
+    "did you mean" before the user commits. Explicit-syntax queries
+    never get suggestions (power users get exactly what they typed).
+    """
+
+    query: str
+    suggestions: list[Correction]
+    took_ms: float = Field(description="Measured server-side latency of this request.")
+
+
+class AutocompleteItem(BaseModel):
+    """One autocomplete completion.
+
+    ``weight`` is the term's document frequency for ``source =
+    "vocabulary"`` completions, and the number of past searches for
+    ``source = "queries"`` completions - the two kinds merge into one
+    ranked list, deterministically by ``(-weight, text)``.
+    """
+
+    text: str
+    source: Literal["vocabulary", "queries"]
+    weight: int
+
+
+class AutocompleteResponse(BaseModel):
+    """``GET /api/v1/autocomplete``: prefix completions, best first."""
+
+    items: list[AutocompleteItem]
+    took_ms: float = Field(description="Measured server-side latency of this request.")
 
 
 class ResultItem(BaseModel):

@@ -46,22 +46,23 @@ Every number shown in the UI comes from the real API.
 
 ### Part A — backend (finished and committed before Part B starts)
 
-- [ ] **A0 — phase docs**: this file, ADR 014–017, parking-lot
+- [x] **A0 — phase docs**: this file, ADR 014–017, parking-lot
       entries (constellation, compare view, Search Lab, admin,
       persistent query log, snippet casing).
-- [ ] **A1 — API skeleton** (`src/atlas/api/`): app factory with
+- [x] **A1 — API skeleton** (`src/atlas/api/`): app factory with
       dependency injection (store + index from typed settings), CORS
       by env, global error handler emitting `{detail, code}`,
       `GET /api/v1/health`, `GET /api/v1/index/stats` (real index
       numbers only). Contract tests via TestClient.
-- [ ] **A2 — search endpoint**: `GET`/`POST /api/v1/search` (query,
+- [x] **A2 — search endpoint**: `GET`/`POST /api/v1/search` (query,
       method boolean|tfidf|bm25|bm25f, page, page_size, explain),
       typed Pydantic request/response models, query-length and
       page-size limits, natural-language adaptation (ADR 013 rules),
       query-anatomy object (tokens, stems, phrases, corrections,
       expansions). Engine: additive `matched_documents()` +
-      `allowed=` (ADR 016).
-- [ ] **A3 — query processing** (`src/atlas/query/`): BK-tree
+      `candidates=` override (ADR 016, corrected from the original
+      `allowed=` sketch).
+- [x] **A3 — query processing** (`src/atlas/query/`): BK-tree
       spelling correction ("showing results for X", original kept),
       synonyms/expansion from a small configurable JSON file
       (visible + removable), term trie + in-process popular-query
@@ -119,7 +120,21 @@ Every number shown in the UI comes from the real API.
 
 Each line: real commit, real test/lint state at that commit.
 
-(to be filled per chunk)
+- A0 — phase docs (dee5bc8): CURRENT_PHASE rewrite, ADR 014-017,
+  parking-lot entries. Suite state at A1: 710 passed, 4 skipped.
+- A1 — API skeleton (368c004): app factory, `{detail, code}` errors,
+  health + index/stats; ruff + mypy --strict clean (122 files),
+  710 passed, 4 skipped.
+- A2 — search endpoint (8378d2a): `matched_documents()` +
+  `candidates=`, GET/POST /search, query anatomy, hard limits as 422s;
+  API scores pinned EXACTLY to direct `search()` calls; ruff + mypy
+  clean (126 files), 731 passed, 4 skipped.
+- A3 — query processing (this line ships in the A3 commit): BK-tree
+  spellcheck (validated vs hand-computed edit distances + brute-force
+  oracle), term trie, in-process query log, JSON synonyms (two-pass
+  pipeline: expansions never claim a variant the user already typed);
+  `GET /suggestions` + `GET /autocomplete`; ruff + mypy --strict clean
+  (135 files), 776 passed, 4 skipped.
 
 ## Exit Gate
 
