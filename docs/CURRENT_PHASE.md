@@ -67,7 +67,7 @@ Every number shown in the UI comes from the real API.
       synonyms/expansion from a small configurable JSON file
       (visible + removable), term trie + in-process popular-query
       log; `GET /api/v1/suggestions`, `GET /api/v1/autocomplete`.
-- [ ] **A4 — snippets + highlighting** (`src/atlas/api/snippets.py`):
+- [x] **A4 — snippets + highlighting** (`src/atlas/api/snippets.py`):
       best passage via token offsets (Phase 2 offset invariant),
       highlight ranges, multi-term + phrase matches, word-boundary
       truncation, HTML-safe output; dedicated messy-document test
@@ -129,12 +129,22 @@ Each line: real commit, real test/lint state at that commit.
   `candidates=`, GET/POST /search, query anatomy, hard limits as 422s;
   API scores pinned EXACTLY to direct `search()` calls; ruff + mypy
   clean (126 files), 731 passed, 4 skipped.
-- A3 — query processing (this line ships in the A3 commit): BK-tree
+- A3 — query processing (1c709b7): BK-tree
   spellcheck (validated vs hand-computed edit distances + brute-force
   oracle), term trie, in-process query log, JSON synonyms (two-pass
   pipeline: expansions never claim a variant the user already typed);
   `GET /suggestions` + `GET /autocomplete`; ruff + mypy --strict clean
   (135 files), 776 passed, 4 skipped.
+- A4 — snippets + highlighting (this line ships in the A4 commit):
+  `src/atlas/api/snippets.py` slices the densest hit window from the
+  analyzer-normalized body (Phase 2 offset invariant:
+  `normalized[start:end]` is the token), highlight ranges relative to
+  the slice, honest truncation flags, word boundaries beat the budget;
+  stems resolved through the engine's own analyzer path (never a
+  re-stem of adaptation terms); missing/corrupt body -> `snippet: null`,
+  never a 500. Dedicated messy set: HTML residue, tabs, composed
+  accents, 400-char words, empty/stop-word-only bodies. ruff + mypy
+  --strict clean (138 files), 807 passed, 4 skipped.
 
 ## Exit Gate
 

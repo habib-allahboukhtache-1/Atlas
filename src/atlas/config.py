@@ -70,6 +70,9 @@ class ApiSettings(BaseModel):
         default=None, description="Synonym JSON file; absent file means no expansion."
     )
     autocomplete_enabled: bool = Field(default=True, description="Term-trie autocomplete.")
+    snippet_max_chars: int = Field(
+        default=280, gt=0, description="Character budget for result snippets (A4)."
+    )
 
 
 class EvalConfig(BaseModel):

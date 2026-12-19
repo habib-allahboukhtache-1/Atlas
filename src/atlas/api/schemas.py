@@ -20,12 +20,14 @@ __all__ = [
     "Expansion",
     "FieldStatsResponse",
     "HealthResponse",
+    "HighlightRange",
     "IndexStatsResponse",
     "QueryAnatomy",
     "ResultItem",
     "ScoreComponentResponse",
     "SearchRequest",
     "SearchResponse",
+    "SnippetResponse",
     "SuggestionResponse",
     "SurfaceTokenResponse",
 ]
@@ -144,6 +146,36 @@ class AutocompleteResponse(BaseModel):
     took_ms: float = Field(description="Measured server-side latency of this request.")
 
 
+class HighlightRange(BaseModel):
+    """One highlighted character range inside ``SnippetResponse.text``."""
+
+    start: int = Field(description="Inclusive character offset into the snippet text.")
+    end: int = Field(description="Exclusive character offset into the snippet text.")
+
+
+class SnippetResponse(BaseModel):
+    """Best passage of a document with real highlight ranges (task A4).
+
+    ``text`` is sliced from the analyzer-normalized body - the text the
+    index actually saw, so it is lowercased and markup-stripped (the
+    casing mapping is a parked improvement). ``highlights`` are exact
+    character ranges into ``text`` (Phase 2 offset invariant:
+    ``text[start:end]`` is the matched word), ready for the UI to wrap
+    in ``<mark>`` - the API emits plain text, never markup.
+    ``truncated_start``/``truncated_end`` report whether the passage
+    was cut from a larger document; the UI renders the ellipses, so
+    ``text`` itself carries no added punctuation.
+
+    A result whose cleaned body is missing on disk gets ``snippet:
+    null`` - honest, never a fabricated passage.
+    """
+
+    text: str
+    highlights: list[HighlightRange]
+    truncated_start: bool
+    truncated_end: bool
+
+
 class ResultItem(BaseModel):
     """One search result: score + enough metadata to render a card."""
 
@@ -154,6 +186,9 @@ class ResultItem(BaseModel):
     published_at: datetime | None = None
     content_kind: str
     language: str | None = None
+    snippet: SnippetResponse | None = Field(
+        default=None, description="Highlighted best passage; null when the body is unavailable."
+    )
     explanation: list[ScoreComponentResponse] | None = Field(
         default=None, description="Present only when explain=true (the X-ray)."
     )

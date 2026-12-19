@@ -38,14 +38,17 @@ from atlas.api.schemas import (
     AutocompleteResponse,
     Correction,
     Expansion,
+    HighlightRange,
     QueryAnatomy,
     ResultItem,
     ScoreComponentResponse,
     SearchRequest,
     SearchResponse,
+    SnippetResponse,
     SuggestionResponse,
     SurfaceTokenResponse,
 )
+from atlas.api.snippets import build_snippet, query_stems
 from atlas.query.ast import AndQuery, NotQuery, OrQuery, PhraseQuery, Query
 from atlas.query.parser import parse_query
 from atlas.query.processing import (
@@ -57,6 +60,7 @@ from atlas.query.processing import (
 from atlas.retrieval.engine import SearchMethod, SearchResult, matched_documents, search
 
 if TYPE_CHECKING:
+    from atlas.analysis.analyzer import Analyzer
     from atlas.api.services import Services
 
 __all__ = [
@@ -128,6 +132,11 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     # A6 (filters) intersects `candidates` here, before any scoring.
     total = len(candidates)
 
+    # One parse serves the anatomy's phrases and the snippet highlighter;
+    # a syntax error already surfaced as a 400 inside matched_documents.
+    parsed = parse_query(effective)
+    stems = query_stems(parsed, analyzer)
+
     window = request.page * request.page_size
     ranked = search(
         services.index,
@@ -141,7 +150,7 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
 
     items: list[ResultItem] = []
     for result in page_results:
-        item = _result_item(services, result)
+        item = _result_item(services, result, stems, analyzer)
         if item is not None:
             items.append(item)
 
@@ -153,7 +162,7 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
             SurfaceTokenResponse(word=token.word, stem=token.stem, position=token.position)
             for token in surface_tokens(effective, analyzer)
         ],
-        phrases=_phrases_of(parse_query(effective)),
+        phrases=_phrases_of(parsed),
         corrections=corrections,
         expansions=expansions,
     )
@@ -285,7 +294,12 @@ def _phrases_of(node: Query) -> list[str]:
     return []
 
 
-def _result_item(services: Services, result: SearchResult) -> ResultItem | None:
+def _result_item(
+    services: Services,
+    result: SearchResult,
+    stems: frozenset[str],
+    analyzer: Analyzer,
+) -> ResultItem | None:
     """Shape one engine result; None when the store has no metadata row.
 
     The index is built from the store, so a missing row means the two
@@ -311,7 +325,41 @@ def _result_item(services: Services, result: SearchResult) -> ResultItem | None:
         published_at=doc.published_at,
         content_kind=doc.content_kind.value,
         language=doc.language,
+        snippet=_snippet_for(services, result.doc, stems, analyzer),
         explanation=explanation,
+    )
+
+
+def _snippet_for(
+    services: Services,
+    doc_id: uuid.UUID,
+    stems: frozenset[str],
+    analyzer: Analyzer,
+) -> SnippetResponse | None:
+    """Build one result snippet; None when the cleaned body is unavailable.
+
+    The index row exists but the content file does not (or is corrupt):
+    the card still renders from metadata, and the snippet is honestly
+    null - never a fabricated passage, never a 500.
+    """
+    try:
+        body, _headings = services.content.load_cleaned(doc_id)
+    except (OSError, ValueError):
+        return None
+    snippet = build_snippet(
+        body,
+        stems,
+        analyzer,
+        max_chars=services.settings.api.snippet_max_chars,
+    )
+    return SnippetResponse(
+        text=snippet.text,
+        highlights=[
+            HighlightRange(start=highlight.start, end=highlight.end)
+            for highlight in snippet.highlights
+        ],
+        truncated_start=snippet.truncated_start,
+        truncated_end=snippet.truncated_end,
     )
 
 

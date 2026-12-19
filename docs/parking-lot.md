@@ -57,6 +57,12 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
   (offsets point there - Phase 2 invariant), which is lowercased;
   mapping highlights back onto original casing needs an offset map
   through the lowercase step.
+- Snippet edge fidelity: slices run between kept-token boundaries, so
+  stop words or punctuation directly at a document edge fall outside
+  the snippet; widening the slice needs the pre-filter token spans.
+- Phrase-adjacent highlight merging: v1 highlights each phrase word
+  individually; merging contiguous words into one `<mark>` run is a
+  display refinement.
 - Web fonts / serif long-form reading theme (ADR 017: system stacks
   for v0.1).
 - Multi-process / distributed response cache (Redis-scale is Phase 8+).
