@@ -1,0 +1,87 @@
+/* ATLAS design tokens (ADR 017): the single source of truth for the
+ * visual identity. Everything semantic lives here as a CSS custom
+ * property; Tailwind maps onto them via @theme inline in globals.css,
+ * so switching [data-theme] re-themes every utility at runtime.
+ *
+ * Identity (PLAN 2.1-2.2): quiet, precise, instrument-like. Graphite
+ * dark and warm paper light are both first-class. ONE accent - a
+ * luminous electric teal - is reserved for relevance: highlights, the
+ * active score bar, the focus ring. Color means something; nothing is
+ * decorative.
+ *
+ * Contrast targets (WCAG AA, PLAN 2.6): body text >= 4.5:1, muted
+ * text >= 4.5:1, accent-as-text >= 4.5:1, accent-as-graphics and
+ * focus rings >= 3:1 against their backgrounds. The light theme
+ * therefore uses a darker teal for accent TEXT (accent-text) while
+ * the luminous teal serves graphics (accent); the dark theme's teal
+ * passes as both. */
+
+:root {
+  color-scheme: light;
+
+  /* -- surfaces: warm paper -------------------------------------- */
+  --atlas-canvas: #faf7f2;
+  --atlas-surface: rgba(255, 255, 255, 0.72);
+  --atlas-surface-border: rgba(28, 25, 23, 0.12);
+
+  /* -- ink -------------------------------------------------------- */
+  --atlas-ink: #1c1917; /* stone-900 on paper: ~15:1 */
+  --atlas-ink-muted: #57534e; /* stone-600 on paper: ~6.4:1 */
+  --atlas-ink-faint: #6b6560; /* ~5:1 - secondary labels only */
+
+  /* -- accent: electric teal, relevance only ----------------------- */
+  --atlas-accent: #0d9488; /* teal-600: ~3.3:1 graphics/focus ring */
+  --atlas-accent-text: #0f766e; /* teal-700: ~4.8:1 AA text */
+  --atlas-accent-soft: rgba(13, 148, 136, 0.12);
+  --atlas-accent-contrast: #f0fdfa; /* text on a filled accent */
+
+  /* -- highlights + states ----------------------------------------- */
+  --atlas-highlight: rgba(20, 184, 166, 0.28); /* snippet marks: ink stays */
+  --atlas-error: #b91c1c; /* red-700: ~5.9:1 on paper */
+  --atlas-error-soft: rgba(185, 28, 28, 0.1);
+
+  /* -- typography: system stacks, zero network dependency ---------- */
+  --atlas-font-sans:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --atlas-font-mono:
+    ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* -- radii: the glass box is soft-cornered ------------------------ */
+  --atlas-radius-sm: 6px;
+  --atlas-radius-md: 10px;
+  --atlas-radius-lg: 14px;
+  --atlas-radius-xl: 20px;
+
+  /* -- motion: explains, never decorates (PLAN 2.2/2.6) ------------- */
+  --atlas-duration-fast: 120ms; /* result fade-and-rise */
+  --atlas-duration-base: 200ms; /* panels, hovers */
+  --atlas-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --atlas-rise-from: 8px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* -- surfaces: near-black graphite -------------------------------- */
+  --atlas-canvas: #0e1011;
+  --atlas-surface: rgba(255, 255, 255, 0.045);
+  --atlas-surface-border: rgba(255, 255, 255, 0.09);
+
+  /* -- ink ------------------------------------------------------------ */
+  --atlas-ink: #e7e5e4; /* stone-200 on graphite: ~15:1 */
+  --atlas-ink-muted: #a8a29e; /* stone-400: ~7:1 */
+  --atlas-ink-faint: #8d8781; /* ~4.9:1 - secondary labels only */
+
+  /* -- accent: the luminous teal, at home in the dark ---------------- */
+  --atlas-accent: #2dd4bf; /* teal-400: ~9:1 - text AND graphics */
+  --atlas-accent-text: #2dd4bf;
+  --atlas-accent-soft: rgba(45, 212, 191, 0.14);
+  --atlas-accent-contrast: #04211d;
+
+  /* -- highlights + states --------------------------------------------- */
+  --atlas-highlight: rgba(45, 212, 191, 0.26);
+  --atlas-error: #f87171; /* red-400: ~6.4:1 on graphite */
+  --atlas-error-soft: rgba(248, 113, 113, 0.12);
+}

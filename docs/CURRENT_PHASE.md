@@ -90,7 +90,7 @@ Every number shown in the UI comes from the real API.
 
 ### Part B — frontend (`/frontend`, Next.js + TypeScript + Tailwind)
 
-- [ ] **B0 — scaffold + design system**: tokens (color, type,
+- [x] **B0 — scaffold + design system**: tokens (color, type,
       spacing, radius, motion) for dark AND light themes, glass-box
       identity (PLAN § 2.1/2.2), one accent for relevance only,
       sans for UI + monospace for scores/tokens.
@@ -216,6 +216,24 @@ Each line: real commit, real test/lint state at that commit.
   numbers, NOT the SciFact-scale benchmark (that stays in the Phase
   5 harness). ruff + mypy --strict clean (146 files), 845 passed,
   4 skipped.
+- B0 — frontend scaffold + design system (this line ships in the B0
+  commit): `/frontend` hand-scaffolded per ADR 017 - Next 16.5.3
+  (App Router) + React 19.3.1 + TypeScript 7.1.2 + Tailwind 4.3.5,
+  exact-pinned, no interactive scaffolder. Design tokens live in
+  `app/tokens.css` (graphite dark + paper light, both first-class;
+  one electric-teal accent reserved for relevance, with a darker
+  light-theme variant for AA text; system font stacks; radii; 120 ms
+  motion) and map onto Tailwind utilities via `@theme inline`, so
+  flipping `[data-theme]` re-themes everything at runtime. The `dark`
+  variant is re-bound to the attribute (persisted choice beats OS
+  preference); theme init is an inline pre-paint script. Global:
+  accent focus ring, `<mark>` highlight wash, reduced-motion hammer,
+  glass utility, skip link. Evidence: `npm install` clean (0
+  vulnerabilities), `next build` succeeded, `tsc --noEmit` clean,
+  compiled CSS verified to contain both palettes, the dark-variant
+  binding, glass/backdrop-filter, the rise keyframes, reduced-motion
+  and the focus ring. No invented numbers: the proof page shows no
+  statistics until the API is wired in B1.
 
 ## Part A checkpoint (backend complete)
 

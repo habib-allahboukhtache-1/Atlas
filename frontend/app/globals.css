@@ -1,0 +1,95 @@
+/* ATLAS global stylesheet (ADR 017).
+ *
+ * Tailwind v4 maps the design tokens (tokens.css) onto utilities via
+ * @theme inline: because the theme values are var() references, every
+ * utility resolves at runtime, so flipping [data-theme] re-themes the
+ * whole app with zero rebuild. The `dark` variant is re-bound to the
+ * attribute (not prefers-color-scheme) so the persisted user choice
+ * wins over the OS setting.
+ */
+
+@import "tailwindcss";
+@import "./tokens.css";
+
+@custom-variant dark ([data-theme="dark"] &);
+
+@theme inline {
+  /* colors - semantic names, values live in tokens.css */
+  --color-canvas: var(--atlas-canvas);
+  --color-surface: var(--atlas-surface);
+  --color-edge: var(--atlas-surface-border);
+  --color-ink: var(--atlas-ink);
+  --color-ink-muted: var(--atlas-ink-muted);
+  --color-ink-faint: var(--atlas-ink-faint);
+  --color-accent: var(--atlas-accent);
+  --color-accent-text: var(--atlas-accent-text);
+  --color-accent-soft: var(--atlas-accent-soft);
+  --color-accent-contrast: var(--atlas-accent-contrast);
+  --color-highlight: var(--atlas-highlight);
+  --color-error: var(--atlas-error);
+  --color-error-soft: var(--atlas-error-soft);
+
+  /* type: system stacks only (zero network font dependency) */
+  --font-sans: var(--atlas-font-sans);
+  --font-mono: var(--atlas-font-mono);
+
+  /* radii */
+  --radius-sm: var(--atlas-radius-sm);
+  --radius-md: var(--atlas-radius-md);
+  --radius-lg: var(--atlas-radius-lg);
+  --radius-xl: var(--atlas-radius-xl);
+
+  /* motion: 120 ms fade-and-rise for results (PLAN 2.2) */
+  --animate-rise: atlas-rise var(--atlas-duration-fast) var(--atlas-ease-out) both;
+}
+
+@keyframes atlas-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--atlas-rise-from));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The glass box (PLAN 2.1): a translucent, softly blurred surface.
+ * Used for cards, panels and the search field - the app's one
+ * structural motif. */
+@utility glass {
+  background-color: var(--atlas-surface);
+  border: 1px solid var(--atlas-edge);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* Visible focus everywhere (PLAN 2.6): the accent ring IS the focus
+ * ring - the accent color means "this is live", never decoration. */
+:focus-visible {
+  outline: 2px solid var(--atlas-accent);
+  outline-offset: 2px;
+}
+
+/* Snippet highlights render as <mark>: accent wash, ink stays legible
+ * in both themes (AA by construction - text color never changes). */
+mark {
+  background-color: var(--atlas-highlight);
+  color: inherit;
+  border-radius: 2px;
+  padding-inline: 1px;
+}
+
+/* Reduced motion (PLAN 2.6): the hammer - every animation and
+ * transition collapses, including ones added later. Components may
+ * still branch with motion-safe:/motion-reduce: for behavior. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
