@@ -50,6 +50,22 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 
 ## Phase 6: Search & API
 - Phonetic matching (Soundex / Metaphone) for name queries.
+- Symmetric-delete spelling correction (ADR 015 chose the BK-tree).
+- Persistent popular-query log (in-process only for v0.1; storage is
+  Phase 9 analytics territory).
+- Snippet casing: v1 snippets come from the analyzer-normalized text
+  (offsets point there - Phase 2 invariant), which is lowercased;
+  mapping highlights back onto original casing needs an offset map
+  through the lowercase step.
+- Web fonts / serif long-form reading theme (ADR 017: system stacks
+  for v0.1).
+- Multi-process / distributed response cache (Redis-scale is Phase 8+).
+- "What if" X-ray controls (live k1/b re-scoring, PLAN § 2.4 C):
+  Phase 6 X-ray shows the real breakdown only.
+- Index constellation, Compare view, Search Lab, pipeline theater
+  (PLAN § 2.4 D/F/G): later phases per the UI growth plan.
+- Admin endpoints and control-room UI: Phase 9 - deliberately absent
+  from the Phase 6 API.
 
 ## Phase 7: Semantic & Hybrid
 - Cross-encoder reranking optimization using ONNX Runtime for CPU acceleration.

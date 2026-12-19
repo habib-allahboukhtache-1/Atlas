@@ -1,0 +1,54 @@
+# ADR 016: Filters before ranking, pagination, response cache
+
+- Status: accepted (2026-12-19, Phase 6)
+
+## Context
+
+The API needs metadata filters (domain, date range, document type,
+language) "applied consistently with ranking", paginated results with
+a true total, and an in-process cache for frequent queries that
+invalidates when the index changes. The Phase 4 `search()` scores
+whatever its boolean evaluation returns; it knows nothing about
+document metadata (by design - "the retrieval core never imports the
+ingestion store").
+
+## Decision
+
+- **Filter before rank, exactly.** Additive engine surface only -
+  existing `search()` behavior is untouched (pinned by tests comparing
+  old vs new call paths):
+  - `matched_documents(index, query, *, analyzer)` -> the full
+    candidate tuple (parse + boolean evaluation, same code path as
+    `search()`);
+  - `search(..., allowed: frozenset[uuid.UUID] | None = None)`: when
+    given, candidates are intersected with `allowed` **before**
+    scoring, so scores, signals and top-K are computed over exactly
+    the visible set - filters cannot distort ranking.
+  The API service: adapt query (ADR 013 rules) -> `matched_documents`
+  -> filter candidates by document metadata -> `search(allowed=...)`
+  -> true total = len(filtered set). Pagination slices the ranked
+  list; `page * page_size` beyond the total returns an empty page,
+  never an error.
+- **Filters derive from the existing document model** (no schema
+  change): domain = host of `canonical_source` (scheme-only sources
+  like `scifact://` use the scheme), date range on `published_at`
+  (documents without a date never match a date filter), type =
+  `content_kind`, language = `language`.
+- **Cache**: in-process, bounded (LRU, default 256 entries), key =
+  the full request (adapted query, method, page, page_size, filters,
+  explain) **plus the index version**; entries are dropped whenever
+  the index version changes (checked per request against the manifest
+  version/commit hash). No TTL - index-version invalidation is the
+  only correctness rule; staleness within one version is impossible
+  because search is deterministic. Multi-process consistency is out
+  of scope (single-process v0.1; Redis-scale caching is Phase 8+).
+
+## Consequences
+
+- `Index` gains a cheap public version accessor (manifest
+  version/commit hash) for cache keys and vocabulary-structure
+  invalidation (ADR 015).
+- Scoring cost for filtered queries is over the filtered set only -
+  never more than unfiltered search.
+- A query whose candidates are all filtered out returns an honest
+  empty page with `total: 0`, never a fallback to unfiltered results.
