@@ -24,6 +24,11 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.5",
     "mypy>=1.10",
+    # Test-only: starlette's TestClient HTTP transport. httpx2 is the
+    # maintained continuation of httpx (Pydantic-stewarded); starlette
+    # >=1.11 prefers it and deprecates httpx, and newer starlette will
+    # drop the httpx fallback entirely. No shipped code imports it.
+    "httpx2>=2.0",
 ]
 # TEST-ONLY metric cross-check (ADR 012 section 4): verifies our
 # from-scratch metrics in tests; never imported by shipped code.

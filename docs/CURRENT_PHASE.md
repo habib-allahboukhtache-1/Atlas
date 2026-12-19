@@ -172,6 +172,15 @@ Each line: real commit, real test/lint state at that commit.
   `fastapi.Query` (sentinel factory, immutable by design - the
   `date | None = Query(...)` filter params were false positives).
   ruff + mypy --strict clean (144 files), 838 passed, 4 skipped.
+- CI fix (found while watching the A6 run): CI had been failing on
+  every push since A1, unnoticed - the API tests import
+  `fastapi.testclient`, whose HTTP transport was never declared in
+  pyproject; local runs passed only because a stray httpx sat in the
+  venv. starlette >=1.11 prefers `httpx2` (the maintained
+  continuation of httpx) and deprecates httpx, so the dev extra now
+  declares `httpx2>=2.0`; the stray local httpx was uninstalled so
+  local matches CI's clean install. Full suite after: 838 passed,
+  4 skipped, zero warnings.
 
 ## Exit Gate
 
