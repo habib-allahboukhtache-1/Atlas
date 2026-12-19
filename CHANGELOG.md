@@ -2,6 +2,55 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] — Phase 5: Evaluation Framework
+
+### Added
+- Benchmark data format (`src/atlas/evaluation/data.py`,
+  `docs/evaluation.md`, ADR 012 § 1): typed JSONL records (queries,
+  graded qrels, runs) with strict validation, clear errors, and
+  round-trip write/read. No TREC XML dependency.
+- From-scratch metrics (`src/atlas/evaluation/metrics.py`,
+  `docs/algorithms/metrics.md`): P@K (denominator K), R@K, MRR, MAP,
+  graded NDCG@K (linear gain, 1/log2(i+1) discount); undefined metrics
+  return None and are excluded from macro means with counts; edge cases
+  (no-relevant queries, K > results, ties, duplicates) pinned by
+  hand-computed tests; TEST-ONLY `ir_measures` cross-check matches all
+  five to 1e-9 (ADR 012 § 2).
+- Experiment runner (`src/atlas/evaluation/runner.py`): config → report
+  with metrics table, per-query breakdown (best/worst), latency
+  P50/P95/P99 (warm-up + repeats), failures, and honesty stamps (git
+  commit, index version, dataset, machine, timestamp); reproducibility
+  test proves same config → identical metrics.
+- Retrieval-method registry (`src/atlas/evaluation/methods.py`): the
+  Phase 7 seam — semantic/hybrid/rerank methods register by name over
+  the Phase 4 `search()` surface without framework changes (stub method
+  in tests). Lexical methods adapt natural-language queries (ADR 013):
+  analyzer terms, deduplicated, OR-joined.
+- Statistics + sweeps (`src/atlas/evaluation/stats.py`,
+  `sweep.py`): from-scratch paired bootstrap percentile CI and
+  sign-flip permutation p-value (exact enumeration for n ≤ 20, seeded);
+  BM25 k1/b grid sweeps with tables + heatmaps (matplotlib in the `eval`
+  extra, dynamically imported for strict mypy); train/dev split
+  enforced structurally (leakage test).
+- SciFact pipeline (ADR 002): tested adapter (`scifact_adapter.py`),
+  checksum-verified download (`scripts/download_benchmark.py`, SHA-256
+  recorded in `SOURCES.md`, dataset git-ignored), official-release
+  loader support (5,183 docs), `make eval` end-to-end baseline.
+- CLI: `atlas eval run` / `atlas eval compare` (TOML config via
+  `tomllib` + pydantic).
+- CI quality gate: committed fixture benchmark fails if BM25 NDCG@10
+  drops below the stored floor (`benchmarks/fixture/quality_thresholds.json`,
+  measured 0.9477 against floor 0.75); SciFact-scale runs stay manual.
+- Baseline report v1 (`docs/benchmarks/phase5-baseline/`, real runs,
+  SciFact dev k=10): boolean 0.0033, tfidf 0.7684, bm25 0.8011, bm25f
+  0.8011 (ties bm25 by construction — recorded, parked); bm25 beats
+  tfidf +0.0326 NDCG@10, 95% CI [+0.0096, +0.0583], p = 0.0075; sweep
+  tuned on train only (best cell train 0.8354), held-out dev result
+  reported honestly even when it loses (bm25-tuned 0.7955).
+- `docs/adr/012` (evaluation framework) + `docs/adr/013` (query
+  adaptation); `docs/how-it-works/phase-5-evaluation.md`.
+- Tests: +105 over Phase 4 (705 unit total + 4 PostgreSQL integration).
+
 ## [Unreleased] — Phase 4: Lexical Retrieval and Ranking
 
 ### Added

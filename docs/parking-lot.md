@@ -38,6 +38,11 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 - Additional BEIR datasets (NFCorpus et al.) once their licenses are
   verified and recorded in SOURCES.md.
 - Full Robertson-Zaragoza BM25F as a sweepable method variant.
+- Field-qualified benchmark queries (e.g. `title:term OR body:term`):
+  the Phase 5 baseline measured bm25f tying bm25 exactly because ADR
+  013 adaptation yields body-only terms, where BM25F reproduces plain
+  BM25 by construction (ADR 010). Field-qualified queries would let
+  field weights actually differentiate.
 - Cache-warm latency isolation (separate retrieval vs scoring timings).
 - A generic JSONL loader with a configurable source scheme (the fixture
   benchmark currently borrows the Phase 1 SciFact-format loader, so its

@@ -1,12 +1,12 @@
 {
   "a": "bm25",
   "b": "boolean",
-  "ci_high": 0.0,
-  "ci_low": 0.0,
-  "exact": true,
-  "excluded": 292,
-  "mean_diff": 0.0,
+  "ci_high": 0.8408249736334112,
+  "ci_low": 0.7529428350571663,
+  "exact": false,
+  "excluded": 112,
+  "mean_diff": 0.7977644764044043,
   "metric": "ndcg@10",
-  "p_value": 1.0,
-  "winner": "tie"
+  "p_value": 0.0,
+  "winner": "a"
 }

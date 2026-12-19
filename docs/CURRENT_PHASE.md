@@ -89,13 +89,13 @@ on a small committed fixture benchmark; and an `atlas eval run` /
       fixture benchmark test that fails if BM25 NDCG@10 drops below a
       stored threshold (threshold from a real run); large dataset runs
       stay manual (`make eval`), not in CI.
-- [ ] **Chunk 6 — SciFact end-to-end + baseline report**
+- [x] **Chunk 6 — SciFact end-to-end + baseline report**
       (`scripts/download_benchmark.py`, `docs/benchmarks/`, Makefile):
       download script with SHA-256 verification; ingest SciFact through
       the pipeline and index it; `make eval` regenerates the baseline
       report (Boolean vs TF-IDF vs BM25 vs BM25F) as markdown + JSON;
       sweep on train, report on held-out dev. Real runs only.
-- [ ] **Gate docs**: `docs/how-it-works/phase-5-evaluation.md` (plain
+- [x] **Gate docs**: `docs/how-it-works/phase-5-evaluation.md` (plain
       language + 3 questions), CHANGELOG entry, exit-gate evidence with
       real command output, CI green, propose tag `phase-5`.
 
@@ -139,30 +139,87 @@ Each line: real commit, real test/lint state at that commit.
   re-measured after the change: NDCG@10 **0.9477**, MRR 1.0, P@10
   0.1667, R@10 0.9444, AP 0.8611, 0 failures (was 0.8199 / 1.0 / 0.10
   / 0.6389 / 0.6389). CI quality floor stays 0.75, now with more
-  headroom; the compare test's hand-computed p-value (8/64 = 0.125)
-  was re-derived against the new per-query values.
+  headroom; the compare test's hand-computed p-value was re-derived
+  against the new per-query values: 16/64 = 0.25 (three zero-diff
+  queries, two qualifying sign patterns - hand-enumerated, verified
+  against the code's own enumeration before the test was touched).
+- **Chunk 6 baseline artifacts** (this chunk): `make eval` re-run end to
+  end after ADR 013; real numbers below in Gate Evidence. Ingest was
+  idempotent (created=0, unchanged=5183). bm25f ties bm25 exactly on
+  this baseline - body-only adapted terms make BM25F reproduce plain
+  BM25 by construction (ADR 010, pinned by tests); documented as a
+  finding in the how-it-works doc and parked (field-qualified queries).
 
 ## Exit Gate
 
-- [ ] `docs/evaluation.md` specifies the JSONL format and the
-      train/dev honesty policy.
-- [ ] All five metrics match hand-computed values (arithmetic in test
+- [x] `docs/evaluation.md` specifies the JSONL format and the
+      train/dev honesty policy (+ the ADR 013 query-adaptation rule).
+- [x] All five metrics match hand-computed values (arithmetic in test
       comments) and an independent library (`ir_measures`, TEST-ONLY)
       on a sample run; edge cases tested.
-- [ ] One command (`make eval` / `atlas eval run`) produces a full
+- [x] One command (`make eval` / `atlas eval run`) produces a full
       report from a config file; the report contains metrics, per-query
       breakdown, latency percentiles, failures, and all stamps; a
       reproducibility test proves same config → identical metrics.
-- [ ] Sweeps produce tables + heatmaps, tune only on train queries,
+- [x] Sweeps produce tables + heatmaps, tune only on train queries,
       and report held-out numbers.
-- [ ] A paired significance test (bootstrap CI + permutation p-value)
+- [x] A paired significance test (bootstrap CI + permutation p-value)
       appears in comparison reports.
-- [ ] Baseline report v1 (Boolean vs TF-IDF vs BM25 vs BM25F) exists
+- [x] Baseline report v1 (Boolean vs TF-IDF vs BM25 vs BM25F) exists
       under `docs/benchmarks/` as generated output from real runs.
-- [ ] CI fails if fixture BM25 NDCG@10 drops below the stored
+- [x] CI fails if fixture BM25 NDCG@10 drops below the stored
       threshold; SciFact-scale runs are manual.
-- [ ] `atlas eval run` / `atlas eval compare` work; the method registry
+- [x] `atlas eval run` / `atlas eval compare` work; the method registry
       accepts new methods without framework changes (tested with a
       stub method standing in for Phase 7).
-- [ ] All tests pass; `ruff` and `mypy --strict` clean; CI green on the
+- [x] All tests pass; `ruff` and `mypy --strict` clean; CI green on the
       final push; evidence recorded here.
+
+## Exit Gate Evidence (2026-12-19)
+
+Local toolchain (final state, before the artifacts commit):
+
+```
+ruff check src tests      -> All checks passed!
+mypy (116 files)          -> Success: no issues found
+pytest -q                 -> 705 passed, 4 skipped in 37.97s
+                            (4 skips = PostgreSQL integration tests;
+                             CI runs them green against a service)
+```
+
+`make eval` (full pipeline, real run, machine DESKTOP-R7K1OPU,
+git `c34a4c7`, 2026-12-18T23:35 UTC start):
+
+```
+ingest: created=0, updated=0, unchanged=5183, failed=0 in 79.5s
+rebuild: 5183 docs in 1 segments in 61.9s
+benchmark: dev 300 queries, train 809 queries
+boolean: ndcg@10 = 0.0033, failures = 0 (171.0s)
+tfidf:   ndcg@10 = 0.7684, failures = 0 (511.5s)
+bm25:    ndcg@10 = 0.8011, failures = 0 (617.9s)
+bm25f:   ndcg@10 = 0.8011, failures = 0 (560.3s)
+compare bm25 vs boolean: done
+compare bm25 vs tfidf: done
+compare bm25f vs bm25: done
+sweep: 16 cells on train (809 queries) ... sweep done in 3202.0s
+bm25-tuned (k1=1, b=0.4): ndcg@10 = 0.7955 on dev
+```
+
+Key results, all traceable to
+`docs/benchmarks/phase5-baseline/`:
+
+- Dev (k=10): bm25 NDCG@10 0.8011 > tfidf 0.7684 > boolean 0.0033;
+  bm25f ties bm25 exactly (body-only adapted terms; ADR 010 property -
+  recorded as a finding, parked).
+- bm25 vs tfidf paired: mean diff +0.0326, 95% CI [+0.0096, +0.0583],
+  p = 0.0075 (sampled), 112 queries excluded (no qrels), 0 failures.
+- Sweep tuned on train only (best cell b=0.4, k1=1, train 0.8354);
+  the honest held-out result: bm25-tuned 0.7955 on dev is *below*
+  untuned bm25 - reported as measured, not re-tuned.
+- CI quality gate: fixture BM25 NDCG@10 measured 0.9477 against the
+  stored floor 0.75 (`tests/test_quality_regression.py` runs in CI).
+- Reproducibility: `tests/test_evaluation_runner.py` proves same config
+  → identical metrics (deterministic seeded stats + no wall-clock in
+  metric paths).
+
+Tag proposed at this point: `phase-5`.

@@ -1,12 +1,12 @@
 {
   "a": "bm25",
   "b": "tfidf",
-  "ci_high": 0.0,
-  "ci_low": 0.0,
-  "exact": true,
-  "excluded": 292,
-  "mean_diff": 0.0,
+  "ci_high": 0.05828160534831596,
+  "ci_low": 0.009617109650992904,
+  "exact": false,
+  "excluded": 112,
+  "mean_diff": 0.0326468971777289,
   "metric": "ndcg@10",
-  "p_value": 1.0,
-  "winner": "tie"
+  "p_value": 0.0075,
+  "winner": "a"
 }
