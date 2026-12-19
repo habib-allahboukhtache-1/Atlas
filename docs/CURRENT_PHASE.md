@@ -181,6 +181,17 @@ Each line: real commit, real test/lint state at that commit.
   declares `httpx2>=2.0`; the stray local httpx was uninstalled so
   local matches CI's clean install. Full suite after: 838 passed,
   4 skipped, zero warnings.
+- Second CI finding (same investigation): with CI finally green, the
+  test counts still did not match - CI collected 824 items vs 842
+  locally. Cause: `test_evaluation_metrics.py` had a module-level
+  `pytest.importorskip("ir_measures")`, and CI does not install the
+  TEST-ONLY `crosscheck` extra - so the whole module skipped at
+  collection, silently dropping all 18 metric tests from CI,
+  including the 13 hand-computed reference-value tests (AGENTS.md
+  rule 2). Fixed by moving the importorskip into the 5 tests that
+  actually use ir_measures; verified by uninstalling ir_measures
+  locally: 13 passed, 5 skipped (was: 0 collected, module skipped).
+  Full suite unchanged: 838 passed, 4 skipped.
 
 ## Exit Gate
 

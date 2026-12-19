@@ -178,9 +178,10 @@ def test_summarize_empty_input() -> None:
 
 # --- cross-check against ir_measures (TEST-ONLY, ADR 012 section 4) ----------------
 
-ir_measures = pytest.importorskip(
-    "ir_measures", reason="cross-check needs the TEST-ONLY 'crosscheck' extra"
-)
+# ir_measures is a TEST-ONLY extra, so each cross-check test calls
+# importorskip itself: a missing extra must skip only those tests, never
+# the hand-computed reference tests above (a module-level importorskip
+# silently skipped this whole module in CI, where the extra is absent).
 
 K_X = 3
 XCHECK_QRELS = {
@@ -200,6 +201,9 @@ XCHECK_RUN = {
 
 @pytest.mark.parametrize("query_id", ["q1", "q2", "q3"])
 def test_metrics_match_ir_measures_on_sample_run(query_id: str) -> None:
+    ir_measures = pytest.importorskip(
+        "ir_measures", reason="cross-check needs the TEST-ONLY 'crosscheck' extra"
+    )
     # Binary relevance only: linear gain (rel) and exponential gain
     # (2**rel - 1) coincide at rel in {0, 1}, so this cross-check is
     # convention-independent (ADR 012 section 4).
@@ -227,6 +231,9 @@ def test_metrics_match_ir_measures_on_sample_run(query_id: str) -> None:
 
 
 def test_macro_mean_matches_ir_measures_map_aggregate() -> None:
+    ir_measures = pytest.importorskip(
+        "ir_measures", reason="cross-check needs the TEST-ONLY 'crosscheck' extra"
+    )
     # Our MAP = macro mean of per-query AP; ir_measures MAP is exactly
     # that aggregate (MeanAgg over AP).
     per_query = [
@@ -246,6 +253,9 @@ def test_macro_mean_matches_ir_measures_map_aggregate() -> None:
 
 
 def test_no_relevant_query_convention_differs_documented() -> None:
+    ir_measures = pytest.importorskip(
+        "ir_measures", reason="cross-check needs the TEST-ONLY 'crosscheck' extra"
+    )
     # Documented, intentional difference (docs/evaluation.md section 2):
     # ir_measures reports 0.0 for R/AP/NDCG of a query with no relevant
     # judgments; we return None and exclude it from macro means so a
