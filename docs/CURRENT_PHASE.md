@@ -82,9 +82,11 @@ Every number shown in the UI comes from the real API.
       (ADR 016, amended: the cache stores the engine's ranking
       snapshot and re-renders cards/snippets from the live store on
       every hit, so A4 honesty holds on cache hits too).
-- [ ] **A7 — latency smoke test** (real numbers only, generous
+- [x] **A7 — latency smoke test** (real numbers only, generous
       regression bound), full Part A check (ruff, mypy, pytest),
-      checkpoint note here.
+      checkpoint note here. Plus a contract-coverage guard: every
+      `/api/v1` endpoint (enumerated from the OpenAPI schema) is
+      pinned to the test module that covers it.
 
 ### Part B — frontend (`/frontend`, Next.js + TypeScript + Tailwind)
 
@@ -192,6 +194,48 @@ Each line: real commit, real test/lint state at that commit.
   actually use ir_measures; verified by uninstalling ir_measures
   locally: 13 passed, 5 skipped (was: 0 collected, module skipped).
   Full suite unchanged: 838 passed, 4 skipped.
+- A7 — latency smoke + contract-coverage guard (this line ships in
+  the A7 commit). `tests/test_api_contract_coverage.py` enumerates
+  endpoints from the OpenAPI schema (starlette >=1.11 nests included
+  router routes under `_IncludedRouter`, so `app.routes` is not a
+  reliable list) and pins every `/api/v1` endpoint to its contract
+  test module - a new endpoint without tests fails the guard, and so
+  does an endpoint missing from the OpenAPI docs.
+  `tests/test_api_latency_smoke.py` measures real wall-clock
+  latency through the ASGI app (in-process TestClient, no network
+  hop) over the fixture stack, asserting only generous regression
+  bounds (40-150x observed). Measured on the dev machine, fixture
+  corpus (28 docs): search cold miss n=42 p50=7.04 / p95=13.38 /
+  max=67.20 ms; search cache hit n=20 p50=9.68 / p95=15.04 /
+  max=19.66 ms (hits re-render cards + snippets from the live store,
+  so a hit is not free - and the cold sweep averages 42 queries of
+  varying result sizes); autocomplete n=10 p50=3.99 / p95=4.78 /
+  max=4.99 ms; document n=10 p50=4.44 / p95=6.24 / max=6.25 ms;
+  similar n=5 p50=10.87 / p95=11.00 / max=11.02 ms; health n=20
+  p50=3.60 / p95=6.34 / max=16.79 ms. These are fixture-scale
+  numbers, NOT the SciFact-scale benchmark (that stays in the Phase
+  5 harness). ruff + mypy --strict clean (146 files), 845 passed,
+  4 skipped.
+
+## Part A checkpoint (backend complete)
+
+Part A (chunks A0-A7) is complete and pushed. Full check at the A7
+commit: `ruff check` clean, `ruff format --check` clean (146 files),
+`mypy --strict` clean (146 files), `pytest` 845 passed / 4 skipped
+(the 4 skips are the Postgres integration tests, which CI runs
+against its service). CI is green at `13d523d` (first fully green
+run since A0, after the httpx2 + importorskip fixes).
+
+Delivered: versioned `/api/v1` REST API with typed Pydantic models
+and `{detail, code}` errors (ADR 014); GET/POST search with four
+methods, filters, pagination, explain (ADR 013/016); query
+processing - BK-tree spelling, JSON synonyms, trie autocomplete +
+popular queries (ADR 015); honest snippets + highlighting; document
+and lexical-similar endpoints; LRU ranking-snapshot cache with
+index-version invalidation; contract tests for every endpoint plus
+the coverage guard; latency smoke with the real numbers above.
+
+Next: Part B (frontend per ADR 017) in `/frontend`.
 
 ## Exit Gate
 
