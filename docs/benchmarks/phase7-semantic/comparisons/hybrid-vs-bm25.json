@@ -1,0 +1,12 @@
+{
+  "a": "hybrid",
+  "b": "bm25",
+  "ci_high": 0.06670049512700676,
+  "ci_low": 0.02126245467228284,
+  "exact": false,
+  "excluded": 112,
+  "mean_diff": 0.043323172274121455,
+  "metric": "ndcg@10",
+  "p_value": 0.0005,
+  "winner": "a"
+}

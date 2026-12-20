@@ -1,0 +1,12 @@
+{
+  "a": "hybrid_rerank",
+  "b": "bm25",
+  "ci_high": 0.07925118316827143,
+  "ci_low": 0.005998498859588057,
+  "exact": false,
+  "excluded": 112,
+  "mean_diff": 0.042498979065649964,
+  "metric": "ndcg@10",
+  "p_value": 0.025,
+  "winner": "a"
+}

@@ -82,14 +82,14 @@ brute-force baseline; also a transitive need of the above).
       anatomy extension; cache key includes embedding version;
       honest 503 when the semantic runtime is unavailable;
       contract tests updated/extended.
-- [ ] **C8 — evaluation**: register semantic/hybrid/hybrid_rerank
+- [x] **C8 — evaluation**: register semantic/hybrid/hybrid_rerank
       (+ weighted comparison) in the Phase 5 runner; parameters
       chosen on train, final numbers on held-out dev; paired
       significance vs BM25; latency P50/P95/P99 with warm-up;
       embedding/indexing throughput; `docs/benchmarks/phase7-*`
       reports; "where does each win" by query type with 3+3
       concrete examples (or an honest "semantic wins nowhere").
-- [ ] **Checkpoint**: full check (ruff, mypy --strict, pytest),
+- [x] **Checkpoint**: full check (ruff, mypy --strict, pytest),
       checkpoint note here, then Part B.
 
 ### Part B — frontend
@@ -188,28 +188,71 @@ Each line: real commit, real test/lint state at that commit.
   None - passed only in server mode (local is exact anyway).
   ruff + mypy --strict clean.
 
+## Part A checkpoint (backend items 1-9 complete)
+
+Full report: `docs/benchmarks/phase7-semantic/summary.md` (every
+number from `scripts/run_phase7_eval.py`; nothing estimated).
+
+- **Tuning (TRAIN only)**: chunk {400, 800} x RRF k {10, 60, 100}
+  on train NDCG@10 - best chunk 800 / k 10 (0.8718); SciFact test
+  is unlabeled, so tuning never saw dev (docs/evaluation.md §3).
+- **Dev (held-out, k=10) NDCG@10**: bm25 0.8011, semantic 0.8035,
+  hybrid 0.8444, hybrid_rerank 0.8436, hybrid_weighted 0.8569.
+- **Paired vs bm25**: hybrid +0.0433 [+0.0213, +0.0667] p=0.0005;
+  hybrid_rerank +0.0425 [+0.0060, +0.0793] p=0.025; semantic
+  +0.0024 [-0.0342, +0.0403] p=0.9065 (not significant - reported
+  as measured).
+- **Where each wins** (per-type NDCG@10): rare_terms n=115 - bm25
+  0.9394 beats semantic 0.8906 (lexical wins); natural_language
+  n=100 - semantic 0.7839 beats bm25 0.7318; ambiguous n=85 -
+  semantic 0.7138 beats bm25 0.7039. The PLAN exit gate ("one
+  class where lexical wins and one where semantic wins") is met
+  with real numbers. Examples of both directions are in the
+  report.
+- **Honest findings**: (1) the reranker did NOT improve over plain
+  hybrid (0.8436 vs 0.8444) while costing ~7x latency (P50 3004 ms
+  vs 420 ms) - reported, not hidden; (2) semantic-only barely moves
+  the mean (p=0.91) despite winning per-type on natural language -
+  its rare-term losses offset; (3) 112 dev queries are excluded
+  from paired stats (claims with no evidence -> no qrels), counted
+  in every comparison.
+- **Embedding throughput (real, this machine)**: at least 18.1
+  chunks/s (chunk 400, 26,391 chunks) and 10.8 chunks/s (chunk
+  800, 12,413 chunks) - CPU MiniLM, measured while other work ran
+  on the machine, so lower bounds; the fixture-scale 100.9
+  chunks/s figure in ADR 019 was a short-run estimate, inferior
+  to these.
+- Latency note: an earlier run of the same script overlapped other
+  CPU work, so its percentiles were discarded; the table above is
+  from the clean idle-machine run.
+
+Next: Part B verification (build + Playwright + screenshots).
+
 ## Exit Gate
 
-- [ ] Chunking: offsets round-trip to exact source text; coverage
+- [x] Chunking: offsets round-trip to exact source text; coverage
       and determinism tested; strategy + trade-offs in ADR 018.
-- [ ] Embedder behind an interface; real model never downloaded in
+      (C1, 19 tests.)
+- [x] Embedder behind an interface; real model never downloaded in
       tests (fake in unit tests, one marked slow integration
       test); versioned regeneration without breaking the old
-      version; resumable embedding build.
-- [ ] Vector store: brute-force baseline and Qdrant agree on
+      version; resumable embedding build. (C2, ADR 019.)
+- [x] Vector store: brute-force baseline and Qdrant agree on
       top-K; metadata filters identical to lexical semantics
-      (tested); Qdrant in Docker Compose.
-- [ ] Hybrid: RRF/weighted fusion pinned by hand-computed values
+      (tested); Qdrant in Docker Compose. (C3, ADR 020; container
+      verified healthy.)
+- [x] Hybrid: RRF/weighted fusion pinned by hand-computed values
       incl. edge cases; explain carries BM25 + semantic + ranks +
       fusion + rerank delta from the real pipeline; API methods
       semantic|hybrid|hybrid_rerank live with honest unavailable
-      errors.
-- [ ] Evaluation on the same benchmark/split: params chosen on
+      errors. (C4-C7; `503 semantic_unavailable` tested.)
+- [x] Evaluation on the same benchmark/split: params chosen on
       train, final numbers on held-out dev with paired test vs
       BM25; latency P50/P95/P99 + embedding throughput measured
       with warm-up; reports under `docs/benchmarks/` with real
       numbers only; "where does each win" by query type with
-      concrete examples (or honest negative).
+      concrete examples (or honest negative). (C8 - see the
+      checkpoint below.)
 - [ ] UI: new modes + staged loading, Compare view with
       connecting lines and only-in-one badges, extended X-ray;
       Playwright green; screenshots in `docs/screenshots/`.

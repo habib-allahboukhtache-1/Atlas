@@ -1,0 +1,12 @@
+{
+  "a": "semantic",
+  "b": "bm25",
+  "ci_high": 0.04031513038485988,
+  "ci_low": -0.03421986391051288,
+  "exact": false,
+  "excluded": 112,
+  "mean_diff": 0.0024228327548606664,
+  "metric": "ndcg@10",
+  "p_value": 0.9065,
+  "winner": "a"
+}

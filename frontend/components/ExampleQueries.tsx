@@ -10,7 +10,7 @@ import Link from "next/link";
 
 interface Example {
   query: string;
-  method: "boolean" | "tfidf" | "bm25";
+  method: "boolean" | "tfidf" | "bm25" | "hybrid";
   note: string;
 }
 
@@ -34,6 +34,11 @@ const EXAMPLES: Example[] = [
     query: "observatry",
     method: "bm25",
     note: "misspelled on purpose - watch the correction",
+  },
+  {
+    query: "light from distant stars",
+    method: "hybrid",
+    note: "meaning-based - BM25 + vector fused",
   },
 ];
 

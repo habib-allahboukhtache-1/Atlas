@@ -14,10 +14,17 @@ Pass --sample-dir PATH (or set ATLAS_SAMPLE_DIR) to build/reuse a
 persistent stack there instead of a temp directory; add
 --build-only to build it (the `make sample-data` command) and exit
 without serving.
+
+Semantic modes (Phase 7) are wired when the `semantic` extra is
+installed: the real open-source embedder/reranker (models cached by
+Hugging Face after first use) over a local Qdrant under the sample
+root. Without the extra the API still serves; semantic requests
+answer 503 semantic_unavailable, honestly.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import sys
 import tempfile
@@ -93,12 +100,32 @@ def main() -> None:
     print(f"sample data ready: {num_docs} docs (root: {root})", flush=True)
     if build_only:
         return
+    embedder = reranker = vector_store = None
+    if importlib.util.find_spec("sentence_transformers") is not None:
+        from atlas.embeddings.service import SentenceTransformersEmbedder
+        from atlas.embeddings.store import QdrantVectorStore
+        from atlas.ranking.rerank import CrossEncoderReranker
+
+        settings = isolated_settings()
+        embedder = SentenceTransformersEmbedder(
+            settings.semantic.embedding.model_name,
+            batch_size=settings.semantic.embedding.batch_size,
+            device=settings.semantic.embedding.device,
+        )
+        reranker = CrossEncoderReranker(settings.semantic.rerank.model_name)
+        vector_store = QdrantVectorStore(path=str(root / "qdrant"))
+        print("semantic modes: enabled (local open-source models)", flush=True)
+    else:
+        print("semantic modes: unavailable (install the semantic extra)", flush=True)
     app = create_app(
         settings=isolated_settings(),
         store=store,
         index=index,
         content=content,
         engine=engine,
+        embedder=embedder,
+        reranker=reranker,
+        vector_store=vector_store,
     )
     port = int(os.environ.get("ATLAS_SAMPLE_PORT", "8000"))
     print(f"sample API serving on :{port}", flush=True)

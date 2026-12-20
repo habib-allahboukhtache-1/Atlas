@@ -130,11 +130,20 @@ export function ResultCard({
                           (Math.abs(component.value) / maxComponent) * 100,
                         )
                       : 0;
+                  // The name prefix says which stage produced the value:
+                  // term@field = BM25, semantic = vector, rrf/weighted/
+                  // fusion = fusion, rerank = cross-encoder delta.
+                  const group = component.name.includes("@")
+                    ? "bm25"
+                    : component.name.split(/[._]/)[0] ?? "other";
                   return (
                     <li key={component.name}>
                       <div className="flex items-baseline justify-between gap-3">
                         <span className="font-mono text-xs text-ink">
                           {component.name}
+                          <span className="ml-2 text-[10px] uppercase tracking-wider text-ink-faint">
+                            {group}
+                          </span>
                         </span>
                         <span className="font-mono text-xs text-ink-muted">
                           {component.value.toFixed(4)}

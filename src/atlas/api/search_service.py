@@ -201,12 +201,19 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
             Expansion(term=e.term, variants=list(e.variants)) for e in processed.expansions
         ]
 
-    candidates = matched_documents(services.index, effective, analyzer=analyzer)
-    # ADR 016: metadata filters intersect the candidate set before any
-    # scoring - `total` is the true post-filter total, and the ranking
-    # runs over exactly the visible set, so filtering cannot distort it.
-    candidates = apply_filters(services, candidates, _filters_of(request))
-    total = len(candidates)
+    if request.method == "semantic":
+        # The vector-only mode has no lexical leg: its total is the
+        # aggregated document count (ADR 021), so the candidate
+        # evaluation would be dead work. Parsing still happens below.
+        candidates: tuple[uuid.UUID, ...] = ()
+        total = 0
+    else:
+        candidates = matched_documents(services.index, effective, analyzer=analyzer)
+        # ADR 016: metadata filters intersect the candidate set before any
+        # scoring - `total` is the true post-filter total, and the ranking
+        # runs over exactly the visible set, so filtering cannot distort it.
+        candidates = apply_filters(services, candidates, _filters_of(request))
+        total = len(candidates)
 
     # One parse serves the anatomy's phrases and the snippet highlighter;
     # a syntax error already surfaced as a 400 inside matched_documents.

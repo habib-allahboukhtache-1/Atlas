@@ -204,7 +204,8 @@ export default async function DocumentPage({
             <span className="font-mono text-xs">
               {similar.terms.join(", ")}
             </span>
-            . No embeddings are involved in Phase 6.
+            . Similarity here is lexical only; semantic neighbours are a
+            separate, labelled feature (parking lot).
           </p>
           {similar.results.length === 0 ? (
             <p className="mt-3 text-sm text-ink-faint" role="status">

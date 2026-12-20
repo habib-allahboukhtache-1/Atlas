@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { FilterPanel } from "@/components/FilterPanel";
+import { ModeSelector } from "@/components/ModeSelector";
 import { Pagination } from "@/components/Pagination";
 import { QueryAnatomyStrip } from "@/components/QueryAnatomyStrip";
 import { ResultCard } from "@/components/ResultCard";
 import { SearchField } from "@/components/SearchField";
+import { StageStrip } from "@/components/StageStrip";
 import {
   ApiError,
   getSearch,
@@ -30,11 +32,14 @@ export const metadata: Metadata = {
   title: "Search - ATLAS",
 };
 
-const METHODS: { value: SearchMethod; label: string }[] = [
-  { value: "bm25", label: "BM25" },
-  { value: "bm25f", label: "BM25F" },
-  { value: "tfidf", label: "TF-IDF" },
-  { value: "boolean", label: "Boolean" },
+const METHOD_VALUES: SearchMethod[] = [
+  "bm25",
+  "bm25f",
+  "tfidf",
+  "boolean",
+  "semantic",
+  "hybrid",
+  "hybrid_rerank",
 ];
 
 function firstParam(
@@ -50,7 +55,7 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
 }
 
 function parseMethod(value: string | undefined): SearchMethod {
-  return METHODS.some((method) => method.value === value)
+  return METHOD_VALUES.some((method) => method === value)
     ? (value as SearchMethod)
     : "bm25";
 }
@@ -131,11 +136,20 @@ export default async function SearchPage({
             code: {error.code}
             {error.status > 0 ? ` - HTTP ${error.status}` : ""}
           </p>
-          <p className="mt-3 text-sm text-ink-muted">
-            Is the backend running? Start everything with{" "}
-            <code className="font-mono">make dev</code>, or the API alone
-            with <code className="font-mono">uvicorn</code>, then retry.
-          </p>
+          {error.code === "semantic_unavailable" ? (
+            <p className="mt-3 text-sm text-ink-muted">
+              Semantic retrieval is not available in this deployment. Install
+              the semantic extra (<code className="font-mono">pip install
+              &apos;.[semantic]&apos;</code>) - or keep using the lexical
+              methods, which need no model.
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-ink-muted">
+              Is the backend running? Start everything with{" "}
+              <code className="font-mono">make dev</code>, or the API alone
+              with <code className="font-mono">uvicorn</code>, then retry.
+            </p>
+          )}
         </div>
       ) : result ? (
         <>
@@ -145,39 +159,32 @@ export default async function SearchPage({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-ink-muted" role="status">
-              <strong className="font-mono text-ink">{result.total}</strong>{" "}
-              {result.total === 1 ? "result" : "results"}
-              {" · took "}
-              <span className="font-mono">
-                {result.took_ms.toFixed(2)} ms
-              </span>
-            </p>
+            <div>
+              <p className="text-sm text-ink-muted" role="status">
+                <strong className="font-mono text-ink">{result.total}</strong>{" "}
+                {result.total === 1 ? "result" : "results"}
+                {" · took "}
+                <span className="font-mono">
+                  {result.took_ms.toFixed(2)} ms
+                </span>
+              </p>
+              <StageStrip stages={result.stages} />
+            </div>
 
-            <nav aria-label="Retrieval method" className="flex gap-1">
-              {METHODS.map((candidate) => {
-                const active = candidate.value === method;
-                return (
-                  <Link
-                    key={candidate.value}
-                    href={searchPageHref({
-                      ...baseParams,
-                      method: candidate.value,
-                      page: 1,
-                    })}
-                    aria-current={active ? "true" : undefined}
-                    className={
-                      active
-                        ? "rounded-md bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-text"
-                        : "rounded-md px-2.5 py-1 text-xs text-ink-muted hover:bg-surface hover:text-ink"
-                    }
-                  >
-                    {candidate.label}
-                  </Link>
-                );
-              })}
-            </nav>
+            <ModeSelector
+              baseParams={{ ...baseParams }}
+              method={method}
+            />
           </div>
+
+          <p className="text-sm">
+            <Link
+              href={`/compare?q=${encodeURIComponent(query)}&methods=${method === "bm25" ? "bm25,hybrid" : `bm25,${method}`}`}
+              className="text-accent-text underline underline-offset-2"
+            >
+              Compare methods side by side for this query
+            </Link>
+          </p>
 
           <FilterPanel
             query={query}

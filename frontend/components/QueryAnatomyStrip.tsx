@@ -152,6 +152,20 @@ export function QueryAnatomyStrip({
         </div>
       )}
 
+      {anatomy.embedding_model && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-ink-faint">
+            Embeddings
+          </span>
+          <span className="rounded-md bg-canvas/70 px-2 py-0.5 font-mono text-xs text-ink ring-1 ring-edge">
+            {anatomy.embedding_model}
+            {anatomy.embedding_version && (
+              <span className="text-ink-faint"> · {anatomy.embedding_version}</span>
+            )}
+          </span>
+        </div>
+      )}
+
       {hasExpansions && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-medium uppercase tracking-wider text-ink-faint">

@@ -41,16 +41,21 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // The sample API loads the real open-source models at startup
+      // (semantic modes) - slow on CPU, so the boot budget is generous.
+      // HF_HUB_OFFLINE: the models are cached; a hub version-check on a
+      // flaky network must never stall server boot.
       command: `"${python}" "${sampleApi}"`,
+      env: { HF_HUB_OFFLINE: "1" },
       url: "http://127.0.0.1:8000/api/v1/health",
       reuseExistingServer: true,
-      timeout: 120_000,
+      timeout: 300_000,
     },
     {
       command: "npm run dev",
       url: "http://localhost:3000",
       reuseExistingServer: true,
-      timeout: 120_000,
+      timeout: 180_000,
     },
   ],
 });
