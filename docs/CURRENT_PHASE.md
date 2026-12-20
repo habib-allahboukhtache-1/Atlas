@@ -71,7 +71,7 @@ brute-force baseline; also a transitive need of the above).
       chunks -> document aggregation (best chunk, ADR 021);
       RRF + weighted fusion modules with hand-computed tests
       (docs/algorithms/fusion.md) and edge cases.
-- [ ] **C5 — reranking**: `Reranker` protocol + fake + cross-
+- [x] **C5 — reranking**: `Reranker` protocol + fake + cross-
       encoder implementation (lazy); top-N over fused results;
       latency measured and reported in explain.
 - [ ] **C6 — hybrid pipeline**: query -> lexical + vector ->
@@ -142,6 +142,14 @@ Each line: real commit, real test/lint state at that commit.
   written and unit-green; their commits land when the
   sentence-transformers/qdrant-client install finishes so the
   Qdrant-parity and real-model throughput evidence is real.)
+- C5 — reranking (this line ships in the C5 commit):
+  `ranking/rerank.py` - `Reranker` protocol, deterministic
+  word-overlap `FakeReranker` for tests, lazy-import
+  `CrossEncoderReranker`, and `rerank_top_n` (head rescored and
+  reordered with UUID tie-break; tail keeps prior order with
+  `rerank_score=None`). 6 tests green; ruff + mypy --strict
+  clean. Latency is timed by the pipeline (C6) and reported in
+  the explanation.
 
 ## Exit Gate
 
