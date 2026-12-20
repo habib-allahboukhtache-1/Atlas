@@ -68,14 +68,24 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 - Multi-process / distributed response cache (Redis-scale is Phase 8+).
 - "What if" X-ray controls (live k1/b re-scoring, PLAN § 2.4 C):
   Phase 6 X-ray shows the real breakdown only.
-- Index constellation, Compare view, Search Lab, pipeline theater
-  (PLAN § 2.4 D/F/G): later phases per the UI growth plan.
+- Index constellation, Search Lab, pipeline theater
+  (PLAN § 2.4 A/F/G): later phases per the UI growth plan.
+  (Compare view was parked here in Phase 6 and built in Phase 7.)
 - Admin endpoints and control-room UI: Phase 9 - deliberately absent
   from the Phase 6 API.
 
 ## Phase 7: Semantic & Hybrid
 - Cross-encoder reranking optimization using ONNX Runtime for CPU acceleration.
 - Dense-sparse hybrid search with SPLADE.
+- Semantic "similar documents" endpoint (the Phase 6 document page
+  ships lexical similarity only; a vector-neighbour variant could
+  join it once embeddings are generally available).
+- Approximate (HNSW) vector search tuning for large collections -
+  Phase 7 collections run exact search (ADR 020); revisit when a
+  corpus outgrows exact scan.
+- Index constellation and Search Lab (PLAN § 2.4 A/F) remain
+  parked after Phase 7: constellation needs embedding projections
+  at UI scale, Search Lab needs a wider configuration surface.
 
 ## Phase 12: Expansion (Post v1.0)
 - Learning-to-Rank (LTR) model using XGBoost / LightGBM.
