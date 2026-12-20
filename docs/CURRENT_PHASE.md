@@ -105,7 +105,7 @@ Every number shown in the UI comes from the real API.
 - [x] **B4 — keyboard + a11y**: `/` focus, j/k, Enter, x (X-ray),
       Esc, Cmd/Ctrl+K palette; visible focus, AA contrast both
       themes, reduced-motion, screen-reader labels for score bars.
-- [ ] **B5 — Playwright e2e**: search, filter, X-ray, document,
+- [x] **B5 — Playwright e2e**: search, filter, X-ray, document,
       typo fix, keyboard navigation. Real runs, real screenshots in
       `docs/screenshots/`.
 - [ ] **B6 — dev setup**: one command for backend+frontend, CORS by
@@ -310,6 +310,26 @@ Each line: real commit, real test/lint state at that commit.
   `#atlas-search`. Lighthouse is not bundled in the desktop app
   (`browser.lighthouse` unsupported), so no Lighthouse score is
   claimed; B5 asserts the semantics via Playwright instead.
+- B5 — Playwright e2e (this line ships in the B5 commit):
+  `@playwright/test` 1.66.1 (exact-pinned), Chromium-only project,
+  `playwright.config.ts` webServers spawn/reuse the sample backend
+  (`scripts/sample_api.py`, committed here: builds the real fixture
+  stack - SQLite + pipeline + rebuilt index - and serves
+  `create_app()` injected) and the Next dev server. 12 tests in
+  `frontend/e2e/`: home live stats (28 docs proves the real API
+  path) + autocomplete + example-query navigation; search
+  highlights, domain filter narrowing 5 -> 1 before ranking, mode
+  re-rank, X-ray breakdown (`telescop@body` 2.4288 = card score
+  minus title_match), typo undo to honest zero results; document
+  page (metadata `scifact://fixture-26`, highlighted body,
+  lexical similars); keyboard (j/k/x, Ctrl+K palette, `/`,
+  typing never hijacked); screenshots spec capturing 5 PNGs into
+  `docs/screenshots/` (home light + dark, results, X-ray,
+  document). Evidence: first run 9 passed / 3 failed on my own
+  selector bugs (accessible-name spacing, closed `<details>`
+  filter, strict-mode text) - fixed the selectors, assertions at
+  full strength; rerun **12 passed (21.1s)**. `tsc` clean;
+  `scripts/sample_api.py` ruff + mypy --strict clean.
 
 ## Part A checkpoint (backend complete)
 
