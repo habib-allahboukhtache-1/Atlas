@@ -80,6 +80,21 @@ class ApiSettings(BaseModel):
     )
 
 
+class ChunkingConfig(BaseModel):
+    """Passage chunking for semantic retrieval (ADR 018)."""
+
+    max_chars: int = Field(default=800, gt=0, description="Maximum chunk length in characters.")
+    overlap_chars: int = Field(
+        default=120, ge=0, description="Overlap between adjacent windows in one section."
+    )
+
+
+class SemanticSettings(BaseModel):
+    """Phase 7 semantic settings: chunking, embedding, vectors, fusion, rerank."""
+
+    chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
+
+
 class EvalConfig(BaseModel):
     """Evaluation settings (runner implemented in Phase 5)."""
 
@@ -109,6 +124,7 @@ class AtlasSettings(BaseSettings):
     storage: StorageConfig = Field(default_factory=StorageConfig)
     evaluation: EvalConfig = Field(default_factory=EvalConfig)
     api: ApiSettings = Field(default_factory=ApiSettings)
+    semantic: SemanticSettings = Field(default_factory=SemanticSettings)
 
     def to_run_config(self) -> dict[str, Any]:
         """Deterministic dict for embedding into evaluation reports."""
@@ -132,4 +148,5 @@ def isolated_settings() -> AtlasSettings:
         storage=StorageConfig(),
         evaluation=EvalConfig(),
         api=ApiSettings(),
+        semantic=SemanticSettings(),
     )

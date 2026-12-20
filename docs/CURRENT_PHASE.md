@@ -52,7 +52,7 @@ brute-force baseline; also a transitive need of the above).
 
 - [ ] **P7-0 — phase docs**: this file, ADR 018-021, parking-lot
       updates (Compare leaves the lot; constellation/Search Lab stay).
-- [ ] **C1 — chunking** (`src/atlas/embeddings/chunking.py`):
+- [x] **C1 — chunking** (`src/atlas/embeddings/chunking.py`):
       heading sections then length windows with overlap; offsets
       map back to exact source slices; no chunk lost; deterministic.
 - [ ] **C2 — embedding service**: `Embedder` protocol + hash-based
@@ -119,6 +119,18 @@ brute-force baseline; also a transitive need of the above).
 ## Progress Evidence
 
 Each line: real commit, real test/lint state at that commit.
+
+- P7-0 — phase docs (48c6167): CURRENT_PHASE rewrite, ADR
+  018/020/021, parking-lot updates.
+- C1 — chunking (this line ships in the C1 commit):
+  `embeddings/chunking.py` per ADR 018 (headings located
+  sequentially, length windows 800/120 overlapped snapped to word
+  boundaries, exact offsets, heading context, `embed_text`
+  heading prefix) + `ChunkingConfig` under `semantic.chunking`.
+  19 tests: offset round-trip, non-whitespace coverage, no-loss,
+  determinism, missing-heading resilience, huge-word hard cut,
+  invalid-config rejection. ruff + mypy --strict clean on
+  touched files.
 
 ## Exit Gate
 
