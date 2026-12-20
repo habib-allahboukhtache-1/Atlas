@@ -108,7 +108,7 @@ Every number shown in the UI comes from the real API.
 - [x] **B5 — Playwright e2e**: search, filter, X-ray, document,
       typo fix, keyboard navigation. Real runs, real screenshots in
       `docs/screenshots/`.
-- [ ] **B6 — dev setup**: one command for backend+frontend, CORS by
+- [x] **B6 — dev setup**: one command for backend+frontend, CORS by
       env, sample-data load command; `make dev`.
 - [ ] **Gate docs**: how-it-works + 3 questions, CHANGELOG,
       exit-gate evidence with command output + Playwright results,
@@ -330,6 +330,25 @@ Each line: real commit, real test/lint state at that commit.
   filter, strict-mode text) - fixed the selectors, assertions at
   full strength; rerun **12 passed (21.1s)**. `tsc` clean;
   `scripts/sample_api.py` ruff + mypy --strict clean.
+- B6 — dev setup (this line ships in the B6 commit): `make dev`
+  runs the sample backend + frontend in one command (`dev-api` /
+  `dev-frontend` split targets; `make demo` now aliases `dev`,
+  retiring its Phase-3 placeholder text). `make sample-data`
+  builds the persistent sample stack under `data/sample/`
+  (git-ignored): `--build-only --sample-dir` was added to
+  `scripts/sample_api.py`, building only when absent and reusing
+  otherwise. CORS is by env (ADR 014): `.env.example` documents
+  `ATLAS_API__CORS_ORIGINS` (JSON list, default
+  `["http://localhost:3000"]` only) and `NEXT_PUBLIC_API_BASE`.
+  Evidence: `tsc`/ruff/mypy clean on touched files; `make
+  sample-data` built 28 docs and a second run reused them; env
+  parsing verified (`load_settings()` returned the env list) and
+  live preflight verified against the uvicorn factory - origin
+  `http://localhost:3001` (env-set) got `200` +
+  `access-control-allow-origin` echo, unlisted
+  `http://evil.example` got `400` with no allow header; `make dev`
+  from fully stopped servers brought up backend health ok
+  (28 docs) + frontend HTTP 200.
 
 ## Part A checkpoint (backend complete)
 

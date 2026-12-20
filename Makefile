@@ -6,7 +6,7 @@ VENV ?= .venv
 PYTHON := $(VENV)/Scripts/python.exe
 PIP := $(VENV)/Scripts/pip.exe
 
-.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean
+.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean dev dev-api dev-frontend sample-data
 
 all: lint test
 
@@ -49,8 +49,28 @@ eval:
 bench:
 	@echo "Benchmark harness arrives in Phase 10 (see docs/PLAN.md)."
 
-demo:
-	@echo "Demo mode arrives in Phase 6 (see docs/PLAN.md)."
+# Phase 6 dev setup: `make dev` runs the sample-data backend
+# (scripts/sample_api.py over the fixture corpus, port 8000) and
+# the frontend (port 3000). CORS origins come from the environment
+# (ATLAS_API__CORS_ORIGINS, JSON list; default localhost:3000 only).
+# The Windows-flavored recipes match the rest of this Makefile;
+# Unix equivalent: `python scripts/sample_api.py & cd frontend && npm run dev`.
+dev:
+	start /B "" $(PYTHON) scripts/sample_api.py
+	$(MAKE) dev-frontend
+
+dev-api:
+	$(PYTHON) scripts/sample_api.py
+
+dev-frontend:
+	cd frontend && npm run dev
+
+# Build the persistent sample stack under data/sample/ (git-ignored)
+# without serving: SQLite store + content + real rebuilt index.
+sample-data:
+	$(PYTHON) scripts/sample_api.py --build-only --sample-dir data/sample
+
+demo: dev
 
 clean:
 	rm -rf $(VENV) .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage
