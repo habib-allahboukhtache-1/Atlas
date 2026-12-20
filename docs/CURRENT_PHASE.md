@@ -110,7 +110,7 @@ Every number shown in the UI comes from the real API.
       `docs/screenshots/`.
 - [x] **B6 — dev setup**: one command for backend+frontend, CORS by
       env, sample-data load command; `make dev`.
-- [ ] **Gate docs**: how-it-works + 3 questions, CHANGELOG,
+- [x] **Gate docs**: how-it-works + 3 questions, CHANGELOG,
       exit-gate evidence with command output + Playwright results,
       screenshots, propose tag `phase-6` (= release v0.1).
 
@@ -349,6 +349,12 @@ Each line: real commit, real test/lint state at that commit.
   `http://evil.example` got `400` with no allow header; `make dev`
   from fully stopped servers brought up backend health ok
   (28 docs) + frontend HTTP 200.
+- Gate — docs + final verification (this line ships in the gate
+  commit): how-it-works note with 3 review questions, CHANGELOG
+  Phase 6 entry, exit-gate evidence above. Full check: ruff
+  clean (153 files), mypy --strict clean (146 files), pytest 845
+  passed / 4 skipped, Playwright 12/12 (28.2s, config-spawned
+  servers). Tag `phase-6` proposed, pending Habib's go.
 
 ## Part A checkpoint (backend complete)
 
@@ -372,19 +378,48 @@ Next: Part B (frontend per ADR 017) in `/frontend`.
 
 ## Exit Gate
 
-- [ ] All endpoints return typed responses through `{detail, code}`
+- [x] All endpoints return typed responses through `{detail, code}`
       errors; OpenAPI docs served; contract tests for every endpoint.
-- [ ] Spelling, synonyms, autocomplete each optional, configurable,
+      (A1-A7; coverage guard enumerates from the OpenAPI schema.)
+- [x] Spelling, synonyms, autocomplete each optional, configurable,
       independently tested; corrections/expansions visible and
-      removable in responses.
-- [ ] Snippets: best passage, real highlight ranges, phrase handling,
+      removable in responses. (A3 pipeline + B2 anatomy strip;
+      undo verified live -> honest 0 results.)
+- [x] Snippets: best passage, real highlight ranges, phrase handling,
       word-boundary truncation, HTML-safe; messy-document tests.
-- [ ] Filters applied before ranking with true totals; cache
-      invalidates on index version change (tested).
-- [ ] UI: home/results/document screens, design tokens both themes,
+      (A4 + dedicated messy set.)
+- [x] Filters applied before ranking with true totals; cache
+      invalidates on index version change (tested). (A6;
+      Playwright: domain filter narrows telescope 5 -> 1.)
+- [x] UI: home/results/document screens, design tokens both themes,
       keyboard shortcuts, AA contrast, reduced-motion; Playwright
-      suites green with real screenshots.
-- [ ] One command runs backend+frontend; sample-data command works
-      from a clean clone.
-- [ ] All tests pass; `ruff` + `mypy --strict` clean; CI green;
-      evidence recorded here.
+      suites green with real screenshots. (B0-B5; 12/12 Playwright,
+      5 PNGs in `docs/screenshots/`.)
+- [x] One command runs backend+frontend; sample-data command works
+      from a clean clone. (B6: `make dev`, `make sample-data` -
+      both executed from stopped servers; CORS-by-env preflight
+      verified live.)
+- [x] All tests pass; `ruff` + `mypy --strict` clean; CI green;
+      evidence recorded here. (Gate run below.)
+
+### Gate verification (recorded at Phase 6 completion)
+
+- Python: `ruff check src tests scripts` clean; `ruff format
+  --check` clean (153 files); `mypy` clean (146 files, strict);
+  `pytest` **845 passed, 4 skipped** (Postgres integration; CI
+  runs them against its service).
+- Frontend: `tsc --noEmit` clean; `next build` clean (routes `/`,
+  `/search`, `/documents/[id]`); Playwright **12 passed (28.2s)**
+  with the config spawning both webServers from stopped ports
+  (absolute-path fix after the first spawn attempt failed under
+  cmd.exe - see CHANGELOG Fixed). Screenshots regenerated into
+  `docs/screenshots/`.
+- Dev: `make sample-data` built 28 docs (idempotent reuse);
+  `make dev` from stopped servers -> backend health ok +
+  frontend 200; CORS env: `localhost:3001` allowed (200 + echo),
+  unlisted origin 400.
+- Docs: how-it-works note
+  (`docs/how-it-works/phase-6-search-api-and-ui.md`, 3 review
+  questions), CHANGELOG Phase 6 entry, screenshots.
+- Tag `phase-6` (= release v0.1) proposed to Habib at the gate;
+  CI on the gate commit is the last check before tagging.

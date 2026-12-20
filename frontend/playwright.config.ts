@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
 /**
@@ -8,12 +10,15 @@ import { defineConfig } from "@playwright/test";
  *
  * Already-running servers on :8000/:3000 are reused locally; in a
  * clean environment Playwright spawns both webServers below.
+ * Absolute quoted paths: cmd.exe cannot launch a `../...` command.
  */
 
+const here = path.dirname(fileURLToPath(import.meta.url));
 const python =
   process.platform === "win32"
-    ? "../.venv/Scripts/python.exe"
-    : "../.venv/bin/python";
+    ? path.join(here, "..", ".venv", "Scripts", "python.exe")
+    : path.join(here, "..", ".venv", "bin", "python");
+const sampleApi = path.join(here, "..", "scripts", "sample_api.py");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -36,7 +41,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${python} ../scripts/sample_api.py`,
+      command: `"${python}" "${sampleApi}"`,
       url: "http://127.0.0.1:8000/api/v1/health",
       reuseExistingServer: true,
       timeout: 120_000,

@@ -2,7 +2,74 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
-## [Unreleased] — Phase 5: Evaluation Framework
+## [Unreleased] - Phase 6: Search API, Query Processing, UI Skeleton
+
+### Added
+- Versioned REST API (`src/atlas/api/`, ADR 014): FastAPI factory
+  with dependency-injected services; GET/POST `/api/v1/search`
+  (methods boolean|tfidf|bm25|bm25f, filters, pagination, explain),
+  document + lexical-similar endpoints, suggestions, autocomplete,
+  health, index stats. Typed Pydantic models mirror the OpenAPI
+  contract; one `{detail, code}` error shape; hard limits (512-char
+  query, page_size <= 50, result window <= 1000) as honest 422s;
+  CORS by env, default `http://localhost:3000` only.
+- Query processing layer (`src/atlas/query/`, ADR 015): BK-tree
+  spelling correction against the index vocabulary, JSON-file
+  synonym expansion (stemmed variants OR-joined), term-trie
+  autocomplete merged with a bounded popular-query log. Every
+  change is reported in the response's query-anatomy object;
+  explicit boolean syntax bypasses processing untouched. Each
+  stage independently configurable and tested.
+- Snippets + highlighting (A4): densest-hit passage from the
+  normalized body with exact character ranges for `<mark>`
+  rendering, honest truncation flags, `snippet: null` for
+  missing/corrupt bodies; dedicated messy-document test set.
+- Filters + cache (ADR 016): domain/date/type/language filters
+  applied to the candidate set before ranking via an additive
+  engine surface (`matched_documents()`, `search(candidates=...)`)
+  so totals and scores stay true; LRU ranking-snapshot cache
+  (256 entries) keyed by request + index manifest version, hits
+  re-rendered from the live store.
+- API contract tests for every endpoint plus an OpenAPI-enumeration
+  coverage guard (A7) and a latency smoke test recording real
+  fixture-scale numbers (search p50 7.04 ms cold / 9.68 ms cache
+  hit, autocomplete p50 3.99 ms).
+- Frontend (`/frontend`, ADR 017): Next.js (App Router) +
+  TypeScript + Tailwind v4, hand-scaffolded with exact-pinned
+  deps. Design-token system (graphite dark + paper light, one
+  electric-teal accent reserved for relevance, system font
+  stacks, 120 ms motion) mapped into Tailwind via `@theme
+  inline`; persisted theme toggle. Home (live `/index/stats`
+  chips, combobox autocomplete, example queries), Results
+  (highlighted cards, score fingerprints, real X-ray explain
+  breakdowns, anatomy strip with typo undo + removable
+  expansions, mode selector, filters, pagination), Document
+  page (metadata, highlighted body, lexical similar docs).
+  Keyboard-first (`/`, j/k, Enter, x, Esc, Cmd/Ctrl+K palette),
+  skip link, AA token contrast, reduced-motion handling,
+  SR-labelled score bars. Consumes only `/api/v1`; no mock data.
+- Playwright e2e (B5): 12 Chromium tests over the real stack
+  (search, filter, X-ray, document, typo fix, keyboard) plus a
+  screenshots spec writing gate PNGs to `docs/screenshots/`
+  (home light/dark, results, X-ray, document).
+- Dev setup (B6): `make dev` runs sample backend + frontend;
+  `make sample-data` builds the persistent fixture stack under
+  `data/sample/` (`scripts/sample_api.py --build-only
+  --sample-dir`); `.env.example` documents CORS/API-base env.
+- Docs: ADRs 014-017, `docs/how-it-works/phase-6-search-api-and-ui.md`
+  with review questions, parking-lot updates (constellation,
+  Compare, Search Lab, admin stay parked).
+
+### Fixed
+- `glass` utility referenced a nonexistent `--atlas-edge` token;
+  borders silently fell back to `currentColor` (found in B1).
+- Autocomplete dropdown opened on mount with an initial value;
+  now fetches only after the user types (B2).
+- Playwright webServer could not spawn via a `../` relative
+  command under cmd.exe; config now uses absolute quoted paths
+  (found at the B5 gate rerun).
+
+## [Unreleased] - Phase 5: Evaluation Framework
 
 ### Added
 - Benchmark data format (`src/atlas/evaluation/data.py`,
