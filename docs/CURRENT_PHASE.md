@@ -94,7 +94,7 @@ Every number shown in the UI comes from the real API.
       spacing, radius, motion) for dark AND light themes, glass-box
       identity (PLAN § 2.1/2.2), one accent for relevance only,
       sans for UI + monospace for scores/tokens.
-- [ ] **B1 — Home**: centered search field, live index stats from
+- [x] **B1 — Home**: centered search field, live index stats from
       `/index/stats`, example queries.
 - [ ] **B2 — Results**: result cards (highlighted snippets, source,
       date), mode selector, filters panel, query-anatomy strip with
@@ -234,6 +234,23 @@ Each line: real commit, real test/lint state at that commit.
   binding, glass/backdrop-filter, the rise keyframes, reduced-motion
   and the focus ring. No invented numbers: the proof page shows no
   statistics until the API is wired in B1.
+- B1 — Home (this line ships in the B1 commit): real Home screen
+  replacing the B0 proof page - centered search field
+  (`components/SearchField.tsx`, native GET form to `/search` +
+  WAI-ARIA combobox autocomplete against `/api/v1/autocomplete`,
+  abort-safe, failures never block searching), live stat chips
+  (`components/StatChips.tsx`, documents / tokens indexed / segments
+  from `/api/v1/index/stats`, honest loading + error states, no
+  placeholder numbers), example queries tagged by method
+  (`components/ExampleQueries.tsx`, verified against the fixture
+  corpus incl. the misspelling that demos correction). Also fixes a
+  B0 bug: the `glass` utility referenced `--atlas-edge` instead of
+  `--atlas-surface-border`, silently dropping the border to
+  `currentColor`. Evidence: `tsc --noEmit` clean, `next build`
+  succeeded; live smoke against a real backend over the fixture
+  stack (28 docs / 599 tokens / 1 segment shown from the API) and
+  typing "observ" rendered real vocabulary completions; light +
+  dark screenshots captured in-browser.
 
 ## Part A checkpoint (backend complete)
 

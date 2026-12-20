@@ -59,7 +59,7 @@
  * structural motif. */
 @utility glass {
   background-color: var(--atlas-surface);
-  border: 1px solid var(--atlas-edge);
+  border: 1px solid var(--atlas-surface-border);
   backdrop-filter: blur(14px) saturate(1.2);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
 }
