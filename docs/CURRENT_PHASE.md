@@ -67,7 +67,7 @@ brute-force baseline; also a transitive need of the above).
       top-K, metadata filters (domain/date/type/language),
       score threshold. Tests: Qdrant == brute force top-K on a
       sample; filters identical to lexical semantics.
-- [ ] **C4 — semantic retrieval + fusion**: query embedding -> top
+- [x] **C4 — semantic retrieval + fusion**: query embedding -> top
       chunks -> document aggregation (best chunk, ADR 021);
       RRF + weighted fusion modules with hand-computed tests
       (docs/algorithms/fusion.md) and edge cases.
@@ -131,6 +131,17 @@ Each line: real commit, real test/lint state at that commit.
   determinism, missing-heading resilience, huge-word hard cut,
   invalid-config rejection. ruff + mypy --strict clean on
   touched files.
+- C4 — semantic retrieval + fusion (this line ships in the C4
+  commit): `retrieval/semantic.py` (best-chunk aggregation per
+  ADR 021, query-embedding cache, filters/threshold pass-through)
+  and `retrieval/fusion.py` (RRF + min-max weighted fusion),
+  formulas + hand-computed example in `docs/algorithms/fusion.md`.
+  My first hand values were wrong (rank misindexing) - caught by
+  the exact-fraction tests, corrected in test and doc.
+  19 tests green; ruff + mypy --strict clean. (C2/C3 code is
+  written and unit-green; their commits land when the
+  sentence-transformers/qdrant-client install finishes so the
+  Qdrant-parity and real-model throughput evidence is real.)
 
 ## Exit Gate
 
