@@ -96,7 +96,7 @@ Every number shown in the UI comes from the real API.
       sans for UI + monospace for scores/tokens.
 - [x] **B1 — Home**: centered search field, live index stats from
       `/index/stats`, example queries.
-- [ ] **B2 — Results**: result cards (highlighted snippets, source,
+- [x] **B2 — Results**: result cards (highlighted snippets, source,
       date), mode selector, filters panel, query-anatomy strip with
       removable expansions + typo undo, pagination, X-ray expansion
       showing the real explain breakdown.
@@ -251,6 +251,28 @@ Each line: real commit, real test/lint state at that commit.
   stack (28 docs / 599 tokens / 1 segment shown from the API) and
   typing "observ" rendered real vocabulary completions; light +
   dark screenshots captured in-browser.
+- B2 — Results (this line ships in the B2 commit): `/search` server
+  page over the real `/api/v1/search` (always `explain=true` so the
+  X-ray is instant). Result cards with `<mark>` highlights from the
+  API's exact ranges, source/date/type/language meta, score +
+  relative-to-top fingerprint bar (SR-labelled), honest
+  null-snippet line. X-ray expands the real explain breakdown
+  (component bars + detail strings). Mode selector (BM25/BM25F/
+  TF-IDF/Boolean) and pagination are permalink links; filters
+  (domain, date range, content kind, language) are a GET form
+  applied server-side before ranking (ADR 016). Query-anatomy strip
+  shows tokens->stems, phrases, corrections and expansions; typo
+  undo and per-variant expansion removal rebuild an explicit query
+  from the anatomy (contains OR, so the backend neither re-corrects
+  nor re-expands - verified live: undoing "observatry" searched the
+  raw term and honestly returned 0). Empty state offers alternate
+  methods + clear-filters recovery; backend-down renders the real
+  `{detail, code}` error. Also fixes the autocomplete dropdown
+  opening on mount with an initial value. Evidence: `tsc` clean,
+  `next build` clean (`/search` dynamic); live against the fixture
+  backend - `telescope` SSR-renders 5 cards, X-ray on the top hit
+  shows `telescop@body 2.4288 + title_match 0.5000 = 2.9288`
+  (the card score), undo flow verified in-browser.
 
 ## Part A checkpoint (backend complete)
 

@@ -36,12 +36,16 @@ export function SearchField({
   const [activeIndex, setActiveIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
+  // The dropdown must never open on mount (e.g. arriving on /search
+  // with an initial value): only after the user actually types.
+  const userEditedRef = useRef(false);
 
   // Fetch completions for the current prefix. Every effect run aborts
   // the previous request, and a `stale` flag makes late responses
   // impossible to render - the dropdown can never show results for a
   // prefix the user has already typed past.
   useEffect(() => {
+    if (!userEditedRef.current) return;
     const trimmed = value.trim();
     if (trimmed.length === 0) {
       setItems([]);
@@ -135,7 +139,10 @@ export function SearchField({
           spellCheck={false}
           autoFocus={autoFocus}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            userEditedRef.current = true;
+            setValue(event.target.value);
+          }}
           onKeyDown={onKeyDown}
           onBlur={() => setOpen(false)}
           placeholder={placeholder}
