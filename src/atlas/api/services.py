@@ -8,6 +8,7 @@ index) without touching the environment.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -19,10 +20,14 @@ if TYPE_CHECKING:
     from atlas.api.cache import SearchCache
     from atlas.api.query_layer import QueryLayer
     from atlas.api.search_service import RankingSnapshot
+    from atlas.api.semantic_runtime import SemanticRuntime
     from atlas.config import AtlasSettings
+    from atlas.embeddings.service import Embedder
+    from atlas.embeddings.store import VectorStore
     from atlas.indexing.index import Index
     from atlas.ingestion.content_store import ContentStore
     from atlas.ingestion.store import SqlDocumentStore
+    from atlas.ranking.rerank import Reranker
 
 __all__ = ["Services"]
 
@@ -40,6 +45,21 @@ class Services:
 
     search_cache: SearchCache[RankingSnapshot] | None = None
     """In-process search cache; built lazily from ``cache_max_entries`` (ADR 016)."""
+
+    semantic_runtime: SemanticRuntime | None = None
+    """Built-once semantic state; built on first semantic request (Phase 7)."""
+
+    semantic_lock: threading.Lock = field(default_factory=threading.Lock)
+    """Serializes the lazy semantic runtime build."""
+
+    embedder: Embedder | None = None
+    """Injected embedder (tests/sample servers); None builds from settings."""
+
+    reranker: Reranker | None = None
+    """Injected cross-encoder reranker; None builds lazily for hybrid_rerank."""
+
+    vector_store: VectorStore | None = None
+    """Injected vector store; None builds from settings."""
 
     query_log: QueryLog = field(default_factory=QueryLog)
     """In-process popular-query log feeding autocomplete (ADR 015)."""

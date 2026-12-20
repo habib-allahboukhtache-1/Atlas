@@ -25,7 +25,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from urllib.parse import urlparse
+
+from atlas.ingestion.source import domain_of
 
 if TYPE_CHECKING:
     import uuid
@@ -58,19 +59,6 @@ class DocumentFilters:
             or self.content_kind is not None
             or self.language is not None
         )
-
-
-def domain_of(canonical_source: str) -> str:
-    """The domain a filter matches against (ADR 016).
-
-    Host of the source, lowercased; scheme-only sources (``scifact://``)
-    use the scheme; a bare path has neither, so it filters under the
-    empty domain - honest, never invented.
-    """
-    parsed = urlparse(canonical_source)
-    if parsed.hostname:
-        return parsed.hostname.lower()
-    return parsed.scheme.lower()
 
 
 def matches_filters(doc: Document, filters: DocumentFilters) -> bool:

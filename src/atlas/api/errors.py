@@ -25,6 +25,7 @@ CODE_INVALID_QUERY = "invalid_query"
 CODE_NOT_FOUND = "not_found"
 CODE_VALIDATION_ERROR = "validation_error"
 CODE_INTERNAL_ERROR = "internal_error"
+CODE_SEMANTIC_UNAVAILABLE = "semantic_unavailable"
 
 
 class ApiError(Exception):

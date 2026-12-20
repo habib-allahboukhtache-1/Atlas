@@ -32,9 +32,10 @@ if TYPE_CHECKING:
 
     from atlas.analysis.analyzer import Analyzer
     from atlas.api.services import Services
+    from atlas.api.snippets import Snippet
     from atlas.retrieval.engine import SearchResult
 
-__all__ = ["result_item", "snippet_response_for"]
+__all__ = ["chunk_snippet_response_for", "result_item", "snippet_response_for"]
 
 
 def result_item(
@@ -63,7 +64,11 @@ def result_item(
         published_at=doc.published_at,
         content_kind=doc.content_kind.value,
         language=doc.language,
-        snippet=snippet_response_for(services, result.doc, stems, analyzer),
+        snippet=(
+            chunk_snippet_response_for(services, result, stems, analyzer)
+            if result.best_chunk is not None
+            else snippet_response_for(services, result.doc, stems, analyzer)
+        ),
         explanation=explanation,
     )
 
@@ -90,6 +95,40 @@ def snippet_response_for(
         analyzer,
         max_chars=services.settings.api.snippet_max_chars,
     )
+    return _to_response(snippet)
+
+
+def chunk_snippet_response_for(
+    services: Services,
+    result: SearchResult,
+    stems: frozenset[str],
+    analyzer: Analyzer,
+) -> SnippetResponse | None:
+    """Snippet from the semantic best chunk (Phase 7).
+
+    The chunk is the exact body slice `[start:end]`; snippet
+    windowing + lexical highlighting then run inside that slice,
+    so a semantic-only match with no lexical terms honestly shows
+    the chunk's opening passage with no marks. A missing/corrupt
+    body file yields None, same as the lexical path.
+    """
+    hit = result.best_chunk
+    assert hit is not None
+    try:
+        body, _headings = services.content.load_cleaned(result.doc)
+    except (OSError, ValueError):
+        return None
+    chunk_text = body[hit.start : hit.end]
+    snippet = build_snippet(
+        chunk_text,
+        stems,
+        analyzer,
+        max_chars=services.settings.api.snippet_max_chars,
+    )
+    return _to_response(snippet)
+
+
+def _to_response(snippet: Snippet) -> SnippetResponse:
     return SnippetResponse(
         text=snippet.text,
         highlights=[

@@ -16,6 +16,9 @@ dependencies = [
     # (ADR 014). No search logic lives here.
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    # Vector math for the brute-force baseline store (ADR 020); pure
+    # linear algebra, no search logic. Also needed by the semantic extra.
+    "numpy>=1.26",
 ]
 
 [project.optional-dependencies]
@@ -41,6 +44,14 @@ crosscheck = [
 # justified new runtime-extra dependency; kept out of the base install.
 eval = [
     "matplotlib>=3.8",
+]
+# Phase 7 semantic retrieval (ADR 019/020): open-source embedding and
+# cross-encoder models via Sentence Transformers (embeddings library
+# expressly permitted by AGENTS.md rule 1), and the Qdrant client for
+# vector storage. Heavy (torch) - opt-in extra; unit tests never need it.
+semantic = [
+    "sentence-transformers>=3.0",
+    "qdrant-client>=1.12",
 ]
 
 [project.scripts]
@@ -90,11 +101,18 @@ strict = true
 files = ["src", "tests"]
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+# Optional `semantic` extra (ADR 019/020): lazily imported at runtime
+# with a clear error when absent; mypy must not require it in CI.
+module = ["sentence_transformers.*", "qdrant_client.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
     "integration: requires a real PostgreSQL instance (skipped unless ATLAS_DATABASE_URL is set)",
+    "semantic_integration: requires ATLAS_SEMANTIC_INTEGRATION=1; downloads the real embedding model (slow, never in unit runs)",
 ]
 
 [tool.coverage.run]

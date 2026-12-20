@@ -89,10 +89,78 @@ class ChunkingConfig(BaseModel):
     )
 
 
+class EmbeddingConfig(BaseModel):
+    """Embedding model settings (ADR 019). Models are open-source and local."""
+
+    model_name: str = Field(
+        default="sentence-transformers/all-MiniLM-L6-v2",
+        description="Sentence Transformers model name (configurable; CPU-sized default, ADR 019).",
+    )
+    batch_size: int = Field(default=32, gt=0, description="Texts per encode batch.")
+    device: str = Field(default="cpu", description="Inference device ('cpu' default).")
+    normalize: bool = Field(default=True, description="L2-normalize vectors (cosine = dot).")
+    query_prefix: str | None = Field(
+        default=None, description="Optional instruction prefix for query embeddings only."
+    )
+
+
+class VectorConfig(BaseModel):
+    """Vector store settings (ADR 020)."""
+
+    backend: str = Field(
+        default="memory", description="'memory' (brute-force baseline) or 'qdrant'."
+    )
+    qdrant_path: Path | None = Field(
+        default=None, description="Local Qdrant storage path (embedded mode) when no URL."
+    )
+    qdrant_url: str | None = Field(
+        default=None, description="Qdrant server URL (Docker Compose service); beats path."
+    )
+    collection_prefix: str = Field(default="atlas-chunks")
+
+
+class FusionConfig(BaseModel):
+    """Hybrid fusion parameters (ADR 021)."""
+
+    rrf_k: int = Field(default=60, ge=1, description="Reciprocal Rank Fusion constant k.")
+    lexical_weight: float = Field(
+        default=0.5, ge=0.0, description="Weighted-fusion lexical weight."
+    )
+    semantic_weight: float = Field(
+        default=0.5, ge=0.0, description="Weighted-fusion semantic weight."
+    )
+
+
+class RerankConfig(BaseModel):
+    """Cross-encoder reranking settings (ADR 019)."""
+
+    model_name: str = Field(
+        default="cross-encoder/ms-marco-MiniLM-L-6-v2",
+        description="Sentence Transformers cross-encoder model (configurable).",
+    )
+    top_n: int = Field(default=20, gt=0, description="Fused results rescored per query.")
+    batch_size: int = Field(default=32, gt=0)
+    device: str = Field(default="cpu")
+
+
 class SemanticSettings(BaseModel):
     """Phase 7 semantic settings: chunking, embedding, vectors, fusion, rerank."""
 
+    enabled: bool = Field(
+        default=True,
+        description="Master switch; when False, semantic methods answer 503 semantic_unavailable.",
+    )
     chunking: ChunkingConfig = Field(default_factory=ChunkingConfig)
+    embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
+    vector: VectorConfig = Field(default_factory=VectorConfig)
+    fusion: FusionConfig = Field(default_factory=FusionConfig)
+    rerank: RerankConfig = Field(default_factory=RerankConfig)
+    retrieval_depth_chunks: int = Field(
+        default=100, gt=0, description="Chunks fetched per semantic query before aggregation."
+    )
+    score_threshold: float | None = Field(
+        default=None, description="Optional minimum cosine for semantic hits."
+    )
 
 
 class EvalConfig(BaseModel):

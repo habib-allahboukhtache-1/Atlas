@@ -28,6 +28,9 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from atlas.config import AtlasSettings
+    from atlas.embeddings.service import Embedder
+    from atlas.embeddings.store import VectorStore
+    from atlas.ranking.rerank import Reranker
 
 __all__ = ["API_VERSION", "create_app"]
 
@@ -41,13 +44,18 @@ def create_app(
     index: Index | None = None,
     content: ContentStore | None = None,
     engine: sa.Engine | None = None,
+    embedder: Embedder | None = None,
+    reranker: Reranker | None = None,
+    vector_store: VectorStore | None = None,
 ) -> FastAPI:
     """Build the API application.
 
     Any of ``store``/``index``/``content``/``engine`` may be injected
     (tests); whatever is missing is constructed from ``settings``
     (default: ``load_settings()``). The app disposes an engine it
-    created itself.
+    created itself. ``embedder``/``reranker``/``vector_store`` inject
+    the Phase 7 semantic components the same way (the runtime itself
+    is built lazily on the first semantic request).
     """
     resolved = load_settings() if settings is None else settings
     # An engine is only built when the store was not injected: tests pass
@@ -68,6 +76,9 @@ def create_app(
         index=resolved_index,
         content=resolved_content,
         engine=engine if owns_engine else None,
+        embedder=embedder,
+        reranker=reranker,
+        vector_store=vector_store,
     )
 
     @asynccontextmanager
@@ -80,7 +91,8 @@ def create_app(
         version="0.1.0",
         description=(
             "ATLAS: an independent, from-scratch search engine. "
-            "Lexical retrieval over a positional inverted index (Phase 4 surface)."
+            "Lexical retrieval over a positional inverted index (Phase 4), "
+            "semantic and hybrid retrieval over chunk embeddings (Phase 7)."
         ),
         lifespan=_lifespan,
     )

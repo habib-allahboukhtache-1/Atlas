@@ -38,13 +38,13 @@ class SearchCache(Generic[V]):
             raise ValueError(f"max_entries must be positive, got {max_entries}")
         self._max_entries = max_entries
         self._entries: OrderedDict[str, V] = OrderedDict()
-        self._version: int | None = None
+        self._version: int | str | None = None
 
     @property
     def max_entries(self) -> int:
         return self._max_entries
 
-    def get(self, key: str, version: int) -> V | None:
+    def get(self, key: str, version: int | str) -> V | None:
         """The cached value for ``key``, or None; stale versions clear all."""
         self._invalidate_if_stale(version)
         value = self._entries.get(key)
@@ -53,7 +53,7 @@ class SearchCache(Generic[V]):
         self._entries.move_to_end(key)
         return value
 
-    def put(self, key: str, version: int, value: V) -> None:
+    def put(self, key: str, version: int | str, value: V) -> None:
         """Store ``value`` under ``key``, evicting the LRU entry if full."""
         self._invalidate_if_stale(version)
         self._entries[key] = value
@@ -61,7 +61,7 @@ class SearchCache(Generic[V]):
         while len(self._entries) > self._max_entries:
             self._entries.popitem(last=False)
 
-    def _invalidate_if_stale(self, version: int) -> None:
+    def _invalidate_if_stale(self, version: int | str) -> None:
         if self._version is not None and version != self._version:
             self._entries.clear()
         self._version = version

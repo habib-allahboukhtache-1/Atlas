@@ -55,14 +55,14 @@ brute-force baseline; also a transitive need of the above).
 - [x] **C1 — chunking** (`src/atlas/embeddings/chunking.py`):
       heading sections then length windows with overlap; offsets
       map back to exact source slices; no chunk lost; deterministic.
-- [ ] **C2 — embedding service**: `Embedder` protocol + hash-based
+- [x] **C2 — embedding service**: `Embedder` protocol + hash-based
       fake (tests) + Sentence Transformers implementation (lazy
       import, batching, normalize); model/dim/version metadata;
       versioned regeneration (resume skips embedded chunks).
       ADR 019 records the model choice after a CPU throughput
       measurement. One marked slow integration test (real model,
       env-gated); unit tests use the fake only.
-- [ ] **C3 — vector store**: `VectorStore` interface; brute-force
+- [x] **C3 — vector store**: `VectorStore` interface; brute-force
       baseline; Qdrant implementation + compose service; cosine
       top-K, metadata filters (domain/date/type/language),
       score threshold. Tests: Qdrant == brute force top-K on a
@@ -164,6 +164,29 @@ Each line: real commit, real test/lint state at that commit.
   tests over the fixture stack (manual-leg consistency for RRF
   and weighted, rerank head/tail, both-legs filtering,
   determinism); ruff + mypy --strict clean.
+- C2+C3 — embedding service + vector store (this line ships in
+  the C2/C3 commit): `embeddings/service.py` (`Embedder` protocol,
+  `HashingEmbedder` fake, lazy `SentenceTransformersEmbedder`,
+  versioned `EmbeddingMetadata`), `embeddings/store.py`
+  (`VectorStore` protocol, `BruteForceVectorStore` baseline,
+  `QdrantVectorStore` with per-version collections, deterministic
+  UUIDv5 point IDs, in-search payload filters mirroring ADR 016),
+  `embeddings/build.py` (resumable build with a measured
+  throughput report), `EmbeddingConfig`/`VectorConfig`/
+  `FusionConfig`/`RerankConfig`, domain_of extracted to
+  `ingestion/source.py` so both filter paths share one definition,
+  Qdrant service in docker-compose.dev.yml (container verified
+  healthy). ADR 019 records the real measured CPU numbers
+  (MiniLM 100.9 chunks/s, bge-small 48.5, cross-encoder 128.6
+  pairs/s on 28 fixture chunks - short-run estimates, the SciFact
+  run gives the stable number) and picks MiniLM as default.
+  Tests: 10 embedder/build tests with the fake only (one marked
+  slow real-model test, env-gated) + 10 store tests incl. Qdrant
+  == brute-force top-K parity (scores to pytest.approx) across
+  filters/threshold/versions, and resume/skip-existing/missing-
+  content builds. Qdrant local mode rejects search params even as
+  None - passed only in server mode (local is exact anyway).
+  ruff + mypy --strict clean.
 
 ## Exit Gate
 

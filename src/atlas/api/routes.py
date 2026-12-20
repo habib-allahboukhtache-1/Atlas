@@ -66,9 +66,9 @@ def index_stats(request: Request) -> IndexStatsResponse:
 def search_get(
     request: Request,
     query: str = Query(min_length=1, description="The user's query text."),
-    method: Literal["boolean", "tfidf", "bm25", "bm25f"] = Query(
-        default="bm25", description="Retrieval method (Phase 4 surface)."
-    ),
+    method: Literal[
+        "boolean", "tfidf", "bm25", "bm25f", "semantic", "hybrid", "hybrid_rerank"
+    ] = Query(default="bm25", description="Retrieval method (Phase 4 + Phase 7 surface)."),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1),
     explain: bool = Query(default=False, description="Attach the score breakdown."),

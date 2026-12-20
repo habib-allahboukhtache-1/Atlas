@@ -56,10 +56,13 @@ from atlas.ranking.config import RankingConfig
 
 if TYPE_CHECKING:
     import uuid
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
+    from atlas.config import FusionConfig
     from atlas.indexing.index import Index
     from atlas.ingestion.store import DocumentStore
+    from atlas.ranking.rerank import Reranker
+    from atlas.retrieval.semantic import SemanticContext
 
 __all__ = [
     "EvalConfig",
@@ -280,6 +283,11 @@ def run_evaluation(
     queries: Sequence[QueryRecord],
     qrels: Mapping[str, Mapping[str, int]],
     config: EvalConfig,
+    semantic: SemanticContext | None = None,
+    reranker: Reranker | None = None,
+    document_text: Callable[[uuid.UUID], str] | None = None,
+    fusion: FusionConfig | None = None,
+    rerank_top_n: int = 20,
 ) -> EvaluationReport:
     """Run the configured method over every query and collect everything.
 
@@ -288,6 +296,10 @@ def run_evaluation(
     Latency covers ``latency.repeats`` timed runs per query after
     ``latency.warmup`` discarded runs; the *last* timed run produces the
     reported ranking (all runs are identical for deterministic methods).
+
+    The Phase 7 parameters (semantic context, reranker, document text,
+    fusion config) are passed through to semantic/hybrid methods; every
+    Phase 4/5 call leaves them None and behaves byte-identically.
     """
     method = get_method(config.method)
     ranking = config.ranking.to_ranking_config()
@@ -296,7 +308,17 @@ def run_evaluation(
     all_timings: list[float] = []
     failures = 0
     for query in queries:
-        request = MethodRequest(index=index, query=query.text, k=config.k, config=ranking)
+        request = MethodRequest(
+            index=index,
+            query=query.text,
+            k=config.k,
+            config=ranking,
+            semantic=semantic,
+            reranker=reranker,
+            document_text=document_text,
+            fusion=fusion,
+            rerank_top_n=rerank_top_n,
+        )
         timings_ms: list[float] = []
         retrieved: tuple[tuple[str, float], ...] = ()
         metrics: QueryMetrics | None = None

@@ -49,10 +49,13 @@ from atlas.api.schemas import (
     ResultItem,
     SearchRequest,
     SearchResponse,
+    StageTiming,
     SuggestionResponse,
     SurfaceTokenResponse,
 )
+from atlas.api.semantic_runtime import reranker_for, semantic_runtime_for
 from atlas.api.snippets import query_stems
+from atlas.embeddings.store import MetadataFilter
 from atlas.query.ast import AndQuery, NotQuery, OrQuery, PhraseQuery, Query
 from atlas.query.parser import parse_query
 from atlas.query.processing import (
@@ -62,8 +65,11 @@ from atlas.query.processing import (
     surface_tokens,
 )
 from atlas.retrieval.engine import SearchMethod, matched_documents, search
+from atlas.retrieval.hybrid import hybrid_search
 
 if TYPE_CHECKING:
+    from atlas.analysis.analyzer import Analyzer
+    from atlas.api.semantic_runtime import SemanticRuntime
     from atlas.api.services import Services
     from atlas.retrieval.engine import SearchResult
 
@@ -99,6 +105,8 @@ class RankingSnapshot:
     results: tuple[SearchResult, ...]
     stems: frozenset[str]
     anatomy: QueryAnatomy
+    stages: tuple[StageTiming, ...] = ()
+    """Measured pipeline stages (semantic modes; empty for lexical)."""
 
 
 def query_layer_for(services: Services) -> QueryLayer:
@@ -142,7 +150,17 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     # plus the index version is the key; a version change drops every
     # entry inside the cache, so a hit here is always same-version.
     cache = search_cache_for(services)
-    version = services.index.manifest_version
+    # Phase 7: semantic rankings are versioned by the embedding version
+    # as well as the index manifest - regenerating embeddings under a
+    # new model invalidates cached semantic rankings (lexical keys are
+    # unchanged, so Phase 6 cache behavior is byte-identical).
+    semantic_mode = request.method in ("semantic", "hybrid", "hybrid_rerank")
+    runtime = semantic_runtime_for(services) if semantic_mode else None
+    version: int | str = (
+        services.index.manifest_version
+        if runtime is None
+        else f"{services.index.manifest_version}@{runtime.context.version}"
+    )
     cache_key = f"{version}:{request.model_dump_json()}"
     cached = cache.get(cache_key, version)
     if cached is not None:
@@ -195,6 +213,25 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     parsed = parse_query(effective)
     stems = query_stems(parsed, analyzer)
 
+    if runtime is not None:
+        return _run_semantic(
+            services,
+            request,
+            runtime,
+            effective=effective,
+            adapted=adapted,
+            corrections=corrections,
+            expansions=expansions,
+            parsed=parsed,
+            stems=stems,
+            candidates=candidates,
+            cache=cache,
+            cache_key=cache_key,
+            version=version,
+            analyzer=analyzer,
+            started=started,
+        )
+
     window = request.page * request.page_size
     ranked = search(
         services.index,
@@ -224,6 +261,104 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
         results=tuple(page_results),
         stems=stems,
         anatomy=anatomy,
+    )
+    cache.put(cache_key, version, snapshot)
+    return _render(services, request, snapshot, started)
+
+
+def _run_semantic(
+    services: Services,
+    request: SearchRequest,
+    runtime: SemanticRuntime,
+    *,
+    effective: str,
+    adapted: bool,
+    corrections: list[Correction],
+    expansions: list[Expansion],
+    parsed: Query,
+    stems: frozenset[str],
+    candidates: tuple[uuid.UUID, ...],
+    cache: SearchCache[RankingSnapshot],
+    cache_key: str,
+    version: int | str,
+    analyzer: Analyzer,
+    started: float,
+) -> SearchResponse:
+    """Phase 7 path: lexical leg + vector leg + fusion (+ rerank).
+
+    Filters bind both legs identically: the lexical leg scores the
+    already-filtered candidate tuple; the vector leg carries the
+    same dimensions as payload filters inside the store search.
+    The embedder sees the user's raw query text (natural language
+    embeds as written); the lexical leg sees the processed
+    effective query, exactly as the lexical-only path does.
+    """
+    settings = services.settings
+    semantic = settings.semantic
+    filters = _filters_of(request)
+    metadata_filter = MetadataFilter(
+        domain=filters.domain,
+        date_from=filters.date_from,
+        date_to=filters.date_to,
+        content_kind=filters.content_kind,
+        language=filters.language,
+    )
+    reranker = reranker_for(services, runtime) if request.method == "hybrid_rerank" else None
+
+    def document_text(doc_id: uuid.UUID) -> str:
+        try:
+            body, _headings = services.content.load_cleaned(doc_id)
+        except (OSError, ValueError):
+            return ""
+        return body
+
+    timings: dict[str, float] = {}
+    window = request.page * request.page_size
+    ranked_full = hybrid_search(
+        services.index,
+        raw_query=request.query,
+        effective_query=effective,
+        mode=request.method,
+        context=runtime.context,
+        k=window,
+        fusion_config=semantic.fusion,
+        lexical_candidates=candidates,
+        metadata_filter=metadata_filter,
+        score_threshold=semantic.score_threshold,
+        lexical_depth=semantic.retrieval_depth_chunks,
+        chunk_depth=semantic.retrieval_depth_chunks,
+        reranker=reranker,
+        rerank_top_n=semantic.rerank.top_n,
+        document_text=document_text,
+        explain=request.explain,
+        timings_out=timings,
+    )
+    page_results = ranked_full[(request.page - 1) * request.page_size : window]
+
+    meta = runtime.context.embedder.metadata
+    anatomy = QueryAnatomy(
+        original=request.query,
+        effective=effective,
+        adapted=adapted,
+        tokens=[
+            SurfaceTokenResponse(word=token.word, stem=token.stem, position=token.position)
+            for token in surface_tokens(effective, analyzer)
+        ],
+        phrases=_phrases_of(parsed),
+        corrections=corrections,
+        expansions=expansions,
+        embedding_model=meta.model_name,
+        embedding_version=meta.version,
+    )
+    snapshot = RankingSnapshot(
+        total=len(ranked_full),
+        results=tuple(page_results),
+        stems=stems,
+        anatomy=anatomy,
+        stages=tuple(
+            StageTiming(name=name.removesuffix("_ms"), ms=round(ms, 3))
+            for name, ms in timings.items()
+        ),
     )
     cache.put(cache_key, version, snapshot)
     return _render(services, request, snapshot, started)
@@ -367,6 +502,10 @@ def _render(
         page_size=request.page_size,
         took_ms=round((time.perf_counter() - started) * 1000.0, 3),
         results=items,
+        # Stage timings describe the ranking computation that produced
+        # the (possibly cached) snapshot; took_ms above is this
+        # request's own measured work.
+        stages=list(snapshot.stages),
     )
 
 

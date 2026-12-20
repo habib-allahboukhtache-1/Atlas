@@ -73,6 +73,7 @@ def hybrid_search(
     rerank_top_n: int = 20,
     document_text: Callable[[uuid.UUID], str] | None = None,
     explain: bool = True,
+    timings_out: dict[str, float] | None = None,
 ) -> list[SearchResult]:
     """Run one Phase 7 mode; return the fused ranking, best first.
 
@@ -88,6 +89,7 @@ def hybrid_search(
         raise ValueError(f"k must be positive, got {k}")
     fusion = FusionConfig() if fusion_config is None else fusion_config
 
+    started = time.perf_counter()
     semantic_results = semantic_search(
         context,
         raw_query,
@@ -95,6 +97,8 @@ def hybrid_search(
         filters=metadata_filter,
         score_threshold=score_threshold,
     )
+    if timings_out is not None:
+        timings_out["semantic_ms"] = (time.perf_counter() - started) * 1000.0
     semantic_rank = {r.doc: rank for rank, r in enumerate(semantic_results, start=1)}
     semantic_by_doc = {r.doc: r for r in semantic_results}
 
@@ -111,6 +115,7 @@ def hybrid_search(
             for r in semantic_results
         ]
 
+    lex_started = time.perf_counter()
     lexical = search(
         index,
         effective_query,
@@ -120,6 +125,9 @@ def hybrid_search(
         candidates=lexical_candidates,
         explain=explain,
     )
+    if timings_out is not None:
+        timings_out["lexical_ms"] = (time.perf_counter() - lex_started) * 1000.0
+    fusion_started = time.perf_counter()
     lexical_rank = {r.doc: rank for rank, r in enumerate(lexical, start=1)}
     lexical_by_doc = {r.doc: r for r in lexical}
 
@@ -149,6 +157,9 @@ def hybrid_search(
                     1.0 / (fusion.rrf_k + semantic_rank[doc]) if doc in semantic_rank else 0.0
                 ),
             )
+
+    if timings_out is not None:
+        timings_out["fusion_ms"] = (time.perf_counter() - fusion_started) * 1000.0
 
     def components_for(doc: uuid.UUID) -> tuple[ScoreComponent, ...]:
         trace = traces[doc]
@@ -204,9 +215,11 @@ def hybrid_search(
             RerankCandidate(doc=doc, text=text, prior_score=fused_score, prior_rank=rank)
         )
 
-    started = time.perf_counter()
+    rerank_started = time.perf_counter()
     reranked = _rerank_top_n(raw_query, candidates, reranker, rerank_top_n)
-    latency_ms = (time.perf_counter() - started) * 1000.0
+    latency_ms = (time.perf_counter() - rerank_started) * 1000.0
+    if timings_out is not None:
+        timings_out["rerank_ms"] = latency_ms
 
     results: list[SearchResult] = []
     for item in reranked:

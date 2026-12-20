@@ -1,6 +1,20 @@
-# Local development PostgreSQL (ADR 005).
+# Local development services: PostgreSQL (ADR 005) and Qdrant (ADR 020).
 # Usage: docker compose -f docker-compose.dev.yml up -d
 services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: atlas-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - atlas_qdrant:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   postgres:
     image: postgres:16-alpine
     container_name: atlas-postgres
@@ -20,3 +34,4 @@ services:
 
 volumes:
   atlas_pgdata:
+  atlas_qdrant:

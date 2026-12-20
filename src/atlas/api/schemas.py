@@ -29,6 +29,7 @@ __all__ = [
     "SearchResponse",
     "SimilarResponse",
     "SnippetResponse",
+    "StageTiming",
     "SuggestionResponse",
     "SurfaceTokenResponse",
 ]
@@ -111,6 +112,12 @@ class QueryAnatomy(BaseModel):
     phrases: list[str] = Field(description="Quoted phrases detected in the effective query.")
     corrections: list[Correction] = Field(description="Spelling corrections applied (ADR 015).")
     expansions: list[Expansion] = Field(description="Synonym expansions applied (ADR 015).")
+    embedding_model: str | None = Field(
+        default=None, description="Embedding model used (semantic modes only)."
+    )
+    embedding_version: str | None = Field(
+        default=None, description="Embedding version identifier (semantic modes only)."
+    )
 
 
 class SuggestionResponse(BaseModel):
@@ -207,8 +214,11 @@ class SearchRequest(BaseModel):
     """
 
     query: str = Field(min_length=1, description="The user's query text.")
-    method: Literal["boolean", "tfidf", "bm25", "bm25f"] = Field(
-        default="bm25", description="Retrieval method (Phase 4 surface)."
+    method: Literal["boolean", "tfidf", "bm25", "bm25f", "semantic", "hybrid", "hybrid_rerank"] = (
+        Field(
+            default="bm25",
+            description="Retrieval method (Phase 4 lexical + Phase 7 semantic surface).",
+        )
     )
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=10, ge=1)
@@ -234,6 +244,13 @@ class SearchRequest(BaseModel):
     language: str | None = Field(default=None, description="Language filter, e.g. 'en'.")
 
 
+class StageTiming(BaseModel):
+    """One measured pipeline stage (Phase 7 staged loading states)."""
+
+    name: str = Field(description="Stage name: lexical, semantic, fusion or rerank.")
+    ms: float = Field(description="Measured wall-clock milliseconds for this stage.")
+
+
 class SearchResponse(BaseModel):
     """``GET``/``POST /api/v1/search``: ranked results + full anatomy."""
 
@@ -244,6 +261,10 @@ class SearchResponse(BaseModel):
     page_size: int
     took_ms: float = Field(description="Measured server-side latency of this request.")
     results: list[ResultItem]
+    stages: list[StageTiming] = Field(
+        default_factory=list,
+        description="Measured per-stage timings (semantic modes; empty for lexical).",
+    )
 
 
 class DocumentResponse(BaseModel):
