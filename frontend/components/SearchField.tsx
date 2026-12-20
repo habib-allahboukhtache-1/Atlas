@@ -133,6 +133,7 @@ export function SearchField({
           aria-activedescendant={
             open && activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
           }
+          aria-keyshortcuts="/"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"

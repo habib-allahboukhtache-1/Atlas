@@ -102,7 +102,7 @@ Every number shown in the UI comes from the real API.
       showing the real explain breakdown.
 - [x] **B3 — Document page**: metadata, content with highlighted
       query terms, similar documents.
-- [ ] **B4 — keyboard + a11y**: `/` focus, j/k, Enter, x (X-ray),
+- [x] **B4 — keyboard + a11y**: `/` focus, j/k, Enter, x (X-ray),
       Esc, Cmd/Ctrl+K palette; visible focus, AA contrast both
       themes, reduced-motion, screen-reader labels for score bars.
 - [ ] **B5 — Playwright e2e**: search, filter, X-ray, document,
@@ -288,6 +288,28 @@ Each line: real commit, real test/lint state at that commit.
   against the fixture backend, the keyhole document showed its
   body with 2 highlighted matches for `telescop` and a populated
   similar-documents section.
+- B4 — keyboard + a11y (this line ships in the B4 commit):
+  `components/KeyboardNav.tsx` mounted in the root layout - `/`
+  focuses search from anywhere, `j`/`k` move through result cards
+  (focus lands on the title link, so the accent ring shows where
+  you are), `Enter` opens the focused result, `x` toggles its
+  X-ray, `Esc` clears the selection; typing in fields is never
+  hijacked. `components/CommandPalette.tsx` - Cmd/Ctrl+K dialog
+  (role=dialog/aria-modal, listbox pattern, focus restored on
+  close) with real commands: focus search, go home, switch
+  BM25/BM25F/TF-IDF/Boolean (rebuilds the current /search URL),
+  toggle theme (clicks the real header toggle). Search input
+  carries `aria-keyshortcuts="/"`; a shortcut hint line sits under
+  the results search field. AA contrast comes from the B0 token
+  discipline (muted ink >= 4.5:1, accent-text only as text,
+  accent graphics >= 3:1), reduced motion from the global hammer,
+  SR labels on every score bar (B2). Evidence: `tsc` + build
+  clean; live in-browser - `j` focused the first card's title,
+  `x` opened its X-ray (`tf=2 df=5` detail present), Ctrl+K
+  opened the palette and Esc closed it, `/` refocused
+  `#atlas-search`. Lighthouse is not bundled in the desktop app
+  (`browser.lighthouse` unsupported), so no Lighthouse score is
+  claimed; B5 asserts the semantics via Playwright instead.
 
 ## Part A checkpoint (backend complete)
 

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import { CommandPalette } from "@/components/CommandPalette";
+import { KeyboardNav } from "@/components/KeyboardNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
 
@@ -40,6 +42,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <ThemeToggle />
         </header>
         <main id="main">{children}</main>
+        <KeyboardNav />
+        <CommandPalette />
       </body>
     </html>
   );

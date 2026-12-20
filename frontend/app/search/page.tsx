@@ -110,6 +110,9 @@ export default async function SearchPage({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6">
       <SearchField initialValue={query} placeholder="Search the index..." />
+      <p className="font-mono text-[11px] text-ink-faint" aria-hidden="true">
+        / to search · j/k to browse · x for X-ray · Cmd/Ctrl+K commands
+      </p>
 
       {query.trim() === "" ? (
         <p className="text-sm text-ink-muted" role="status">
