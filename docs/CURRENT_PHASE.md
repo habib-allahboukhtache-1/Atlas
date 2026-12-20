@@ -100,7 +100,7 @@ Every number shown in the UI comes from the real API.
       date), mode selector, filters panel, query-anatomy strip with
       removable expansions + typo undo, pagination, X-ray expansion
       showing the real explain breakdown.
-- [ ] **B3 — Document page**: metadata, content with highlighted
+- [x] **B3 — Document page**: metadata, content with highlighted
       query terms, similar documents.
 - [ ] **B4 — keyboard + a11y**: `/` focus, j/k, Enter, x (X-ray),
       Esc, Cmd/Ctrl+K palette; visible focus, AA contrast both
@@ -273,6 +273,21 @@ Each line: real commit, real test/lint state at that commit.
   backend - `telescope` SSR-renders 5 cards, X-ray on the top hit
   shows `telescop@body 2.4288 + title_match 0.5000 = 2.9288`
   (the card score), undo flow verified in-browser.
+- B3 — Document page (this line ships in the B3 commit):
+  `/documents/[id]` server page over `GET /documents/{id}` +
+  `/similar`. Metadata panel (source, author, language, published,
+  type, source system, extraction status, content hash, indexed
+  date, headings); cleaned body with whole-word highlighting of
+  the searched terms (`lib/highlight.ts`: term extraction from the
+  effective query, stem-aware word matching - `telescop` marks
+  "telescope") and a real match count; null body renders an honest
+  unavailable message naming the extraction status. Similar
+  documents reuse the result card, labelled lexical with the exact
+  terms BM25 matched on; 404 renders the real `{detail, code}`.
+  Evidence: `tsc` + build clean (`/documents/[id]` dynamic); live
+  against the fixture backend, the keyhole document showed its
+  body with 2 highlighted matches for `telescop` and a populated
+  similar-documents section.
 
 ## Part A checkpoint (backend complete)
 
