@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from atlas.analysis.analyzer import Analyzer
+    from atlas.embeddings.store import VectorHit
     from atlas.indexing.index import Index
     from atlas.query.ast import Query
 
@@ -67,11 +68,25 @@ class SearchMethod(Enum):
 
 @dataclass(frozen=True, slots=True)
 class SearchResult:
-    """One ranked result: document, total score, optional explanation."""
+    """One ranked result: document, total score, optional explanation.
+
+    Phase 7 fields are additive and default to ``None``: lexical
+    results leave them unset; semantic/hybrid results populate the
+    best chunk, per-retriever ranks/scores and fusion/rerank
+    traces the X-ray renders. ``score`` remains the fsum of the
+    explanation components in every mode (ADR 021).
+    """
 
     doc: uuid.UUID
     score: float
     explanation: Explanation | None
+    best_chunk: VectorHit | None = None
+    lexical_rank: int | None = None
+    semantic_rank: int | None = None
+    semantic_score: float | None = None
+    bm25_score: float | None = None
+    fusion_score: float | None = None
+    rerank_score: float | None = None
 
 
 def matched_documents(

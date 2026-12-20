@@ -74,7 +74,7 @@ brute-force baseline; also a transitive need of the above).
 - [x] **C5 — reranking**: `Reranker` protocol + fake + cross-
       encoder implementation (lazy); top-N over fused results;
       latency measured and reported in explain.
-- [ ] **C6 — hybrid pipeline**: query -> lexical + vector ->
+- [x] **C6 — hybrid pipeline**: query -> lexical + vector ->
       fusion -> optional rerank; aggregated explain components
       (BM25 contribution, semantic similarity, per-retriever
       ranks, fusion score, rerank delta) from the real pipeline.
@@ -150,6 +150,20 @@ Each line: real commit, real test/lint state at that commit.
   `rerank_score=None`). 6 tests green; ruff + mypy --strict
   clean. Latency is timed by the pipeline (C6) and reported in
   the explanation.
+- C6 — hybrid pipeline (this line ships in the C6 commit):
+  `retrieval/hybrid.py` orchestrates lexical BM25 + semantic +
+  RRF/weighted fusion + optional rerank; `SearchResult` gains
+  additive Phase 7 trace fields (best chunk, per-retriever
+  ranks/scores, fusion/rerank scores) with defaults preserving
+  every Phase 4-6 construction. Explain components fsum exactly
+  in all modes (`rrf@lexical`/`rrf@semantic` with BM25/cosine
+  details; rerank delta as its own component with measured
+  latency). One real bug caught by tests: the `rerank_top_n`
+  parameter shadowed the imported function of the same name.
+  Also adds `weighted_fusion_parts` to fusion.py. 7 pipeline
+  tests over the fixture stack (manual-leg consistency for RRF
+  and weighted, rerank head/tail, both-legs filtering,
+  determinism); ruff + mypy --strict clean.
 
 ## Exit Gate
 
