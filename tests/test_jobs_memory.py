@@ -109,9 +109,7 @@ def test_exhausted_attempts_go_to_dead_letter_then_retry(queue: InMemoryQueue) -
         assert claimed is not None
         last = queue.fail(claimed, "always broken", backoff=NO_JITTER)
         # Test-only time travel: skip the retry backoff window.
-        queue._jobs[claimed.id] = last.with_(
-            available_at=datetime.now(UTC) - timedelta(seconds=1)
-        )
+        queue._jobs[claimed.id] = last.with_(available_at=datetime.now(UTC) - timedelta(seconds=1))
     assert last.status == JobStatus.DEAD
     assert [j.id for j in queue.dead_letters()] == [job.id]
     assert queue.dequeue(worker_id="w", visibility_timeout=5) is None

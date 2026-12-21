@@ -40,9 +40,7 @@ def queue() -> Iterator[RedisQueue]:
     pytest.importorskip("redis")
     import redis
 
-    client = redis.Redis.from_url(
-        os.environ["ATLAS_REDIS_URL"], decode_responses=True
-    )
+    client = redis.Redis.from_url(os.environ["ATLAS_REDIS_URL"], decode_responses=True)
     unique = f"test:{uuid.uuid4().hex}"
     built = RedisQueue(client, prefix=unique)
     yield built

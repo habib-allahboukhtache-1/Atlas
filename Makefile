@@ -70,7 +70,10 @@ dev-frontend:
 sample-data:
 	$(PYTHON) scripts/sample_api.py --build-only --sample-dir data/sample
 
-demo: dev
+# Phase 8: crawl the bundled fake site end to end (never the internet)
+# and search the result - no Docker, no network needed.
+demo:
+	$(PYTHON) scripts/demo_crawl.py
 
 clean:
 	rm -rf $(VENV) .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage

@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from atlas.api.admin import router as admin_router
 from atlas.api.errors import register_error_handlers
 from atlas.api.routes import router as v1_router
 from atlas.api.schemas import HealthResponse
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     from atlas.config import AtlasSettings
     from atlas.embeddings.service import Embedder
     from atlas.embeddings.store import VectorStore
+    from atlas.jobs.queue import Queue
     from atlas.ranking.rerank import Reranker
 
 __all__ = ["API_VERSION", "create_app"]
@@ -47,6 +49,7 @@ def create_app(
     embedder: Embedder | None = None,
     reranker: Reranker | None = None,
     vector_store: VectorStore | None = None,
+    queue: Queue | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -79,6 +82,7 @@ def create_app(
         embedder=embedder,
         reranker=reranker,
         vector_store=vector_store,
+        queue=queue,
     )
 
     @asynccontextmanager
@@ -116,4 +120,5 @@ def create_app(
         return HealthResponse()
 
     app.include_router(v1_router, prefix=f"/api/{API_VERSION}")
+    app.include_router(admin_router, prefix=f"/api/{API_VERSION}")
     return app

@@ -1,6 +1,36 @@
-# Local development services: PostgreSQL (ADR 005) and Qdrant (ADR 020).
+# Local development services: PostgreSQL (ADR 005), Qdrant (ADR 020)
+# and the Phase 8 job infrastructure (Redis + workers, ADR 022).
 # Usage: docker compose -f docker-compose.dev.yml up -d
+# Scale workers: docker compose -f docker-compose.dev.yml up -d --scale worker=3
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: atlas-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    build: .
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      ATLAS_QUEUE__REDIS_URL: redis://redis:6379/0
+      ATLAS_STORAGE__DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
+      ATLAS_CRAWL__ALLOWED_DOMAINS: '["127.0.0.1"]'
+      ATLAS_CRAWL__ALLOW_LOOPBACK: "true"
+    volumes:
+      - ./data:/app/data
+      - ./indexes:/app/indexes
+    command: ["worker"]
+
   qdrant:
     image: qdrant/qdrant:v1.12.4
     container_name: atlas-qdrant

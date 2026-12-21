@@ -30,6 +30,10 @@ ENDPOINT_TESTS: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/documents/{doc_id}/similar"): "tests/test_api_documents.py",
     ("GET", "/api/v1/suggestions"): "tests/test_api_query_tools.py",
     ("GET", "/api/v1/autocomplete"): "tests/test_api_query_tools.py",
+    ("POST", "/api/v1/admin/crawl"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/ingest"): "tests/test_api_admin.py",
+    ("GET", "/api/v1/admin/crawl/jobs"): "tests/test_api_admin.py",
+    ("GET", "/api/v1/admin/index/status"): "tests/test_api_admin.py",
 }
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

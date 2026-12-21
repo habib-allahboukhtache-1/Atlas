@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from atlas.indexing.index import Index
     from atlas.ingestion.content_store import ContentStore
     from atlas.ingestion.store import SqlDocumentStore
+    from atlas.jobs.queue import Queue
     from atlas.ranking.rerank import Reranker
 
 __all__ = ["Services"]
@@ -60,6 +61,9 @@ class Services:
 
     vector_store: VectorStore | None = None
     """Injected vector store; None builds from settings."""
+
+    queue: Queue | None = None
+    """Job queue for the admin routes (Phase 8); None -> honest 503."""
 
     query_log: QueryLog = field(default_factory=QueryLog)
     """In-process popular-query log feeding autocomplete (ADR 015)."""

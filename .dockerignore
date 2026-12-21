@@ -1,0 +1,13 @@
+# Keep the worker image build context small and secret-free.
+.venv/
+node_modules/
+frontend/
+data/
+indexes/
+docs/benchmarks/
+.git/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+.env

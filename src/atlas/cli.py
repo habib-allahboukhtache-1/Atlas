@@ -48,6 +48,23 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="index root (default: ATLAS_STORAGE__INDEX_DIR)",
     )
+    crawl = sub.add_parser("crawl", help="crawl a seed URL through the full pipeline (Phase 8)")
+    crawl.add_argument(
+        "--seed", type=str, action="append", required=True, help="seed URL (repeatable)"
+    )
+    crawl.add_argument("--max-pages", type=int, default=None, help="page budget for this run")
+    jobs = sub.add_parser("jobs", help="inspect and manage the job queue (Phase 8)")
+    jobs_sub = jobs.add_subparsers(dest="jobs_command", required=True)
+    jobs_list = jobs_sub.add_parser("list", help="list recent jobs")
+    jobs_list.add_argument(
+        "--status", type=str, default=None, help="queued|running|failed|succeeded|dead"
+    )
+    jobs_list.add_argument("--type", dest="job_type", type=str, default=None)
+    jobs_list.add_argument("--limit", type=int, default=20)
+    jobs_retry = jobs_sub.add_parser("retry", help="re-queue a dead job")
+    jobs_retry.add_argument("job_id", type=str)
+    jobs_purge = jobs_sub.add_parser("purge", help="delete jobs")
+    jobs_purge.add_argument("--status", type=str, default=None, help="only this status")
     worker = sub.add_parser("worker", help="run background workers (Phase 8)")
     worker.add_argument(
         "--job-types",
@@ -95,6 +112,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rebuild_index(args)
     if args.command == "worker":
         return _cmd_worker(args)
+    if args.command == "crawl":
+        return _cmd_crawl(args)
+    if args.command == "jobs":
+        return _cmd_jobs(args)
     if args.command == "eval":
         try:
             if args.eval_command == "run":
@@ -152,6 +173,114 @@ def _cmd_rebuild_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_crawl(args: argparse.Namespace) -> int:
+    """Run a crawl through the whole pipeline in-process (Phase 8).
+
+    Uses the configured store/content/index and an in-process queue:
+    the crawl -> extract -> dedupe -> embed -> index chain drains before
+    returning, so no worker is needed for a one-shot crawl. Politeness
+    and the allowlist come from the typed settings.
+    """
+    from atlas.indexing.incremental import IndexLedger
+    from atlas.indexing.index import Index
+    from atlas.jobs.memory import InMemoryQueue
+    from atlas.jobs.registry import available_handlers, reset_registry
+    from atlas.jobs.worker import Worker, WorkerConfig
+    from atlas.pipeline.context import PipelineContext
+    from atlas.pipeline.stages import CRAWL, register_pipeline_handlers
+
+    settings = load_settings()
+    if not settings.crawl.allowed_domains:
+        print(
+            "error: crawl allowlist is empty (set ATLAS_CRAWL__ALLOWED_DOMAINS)",
+            file=sys.stderr,
+        )
+        return 2
+    engine = sa.create_engine(settings.storage.database_url)
+    try:
+        store = SqlDocumentStore(engine)
+        content = ContentStore(settings.storage.data_dir / "content")
+        index = Index(settings.storage.index_dir)
+        state_dir = settings.storage.data_dir / "crawl"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        context = PipelineContext(
+            settings=settings,
+            store=store,
+            content=content,
+            index=index,
+            queue=InMemoryQueue(),
+            ledger=IndexLedger(state_dir / "index-ledger.json"),
+            dedupe_index_path=state_dir / "duplicates.json",
+            crawl_state_dir=state_dir,
+        )
+        reset_registry()
+        register_pipeline_handlers(context)
+        context.queue.enqueue(
+            CRAWL,
+            {"seed_urls": args.seed, "max_pages": args.max_pages or settings.crawl.max_pages},
+        )
+        worker = Worker(
+            context.queue,
+            available_handlers(),
+            WorkerConfig(
+                concurrency=settings.queue.concurrency,
+                per_type_concurrency=settings.queue.per_type_concurrency,
+            ),
+        )
+        processed = 0
+        while worker.process_one() is not None:
+            processed += 1
+        print(f"crawl finished: {processed} job(s) processed")
+        print(f"index: {index.num_docs} live doc(s), manifest v{index.manifest_version}")
+        stats = context.queue.stats()
+        print(f"queue: succeeded={stats.succeeded} dead={stats.dead}")
+        return 0
+    finally:
+        engine.dispose()
+
+
+def _cmd_jobs(args: argparse.Namespace) -> int:
+    """Inspect and manage the Redis job queue (Phase 8)."""
+    import redis
+
+    from atlas.jobs.models import JobStatus
+    from atlas.jobs.redis_queue import RedisQueue
+
+    settings = load_settings()
+    client = redis.Redis.from_url(settings.queue.redis_url)
+    queue = RedisQueue(client, prefix=settings.queue.prefix)
+    try:
+        if args.jobs_command == "list":
+            status = JobStatus(args.status) if args.status else None
+            for job in queue.list_jobs(status=status, job_type=args.job_type, limit=args.limit):
+                created = job.created_at.isoformat()
+                print(
+                    f"{job.id}  {job.status.value:<10} {job.job_type:<12} "
+                    f"attempts={job.attempts}/{job.max_attempts} created={created}"
+                )
+            stats = queue.stats()
+            print(
+                f"queue: queued={stats.queued} running={stats.running} failed={stats.failed} "
+                f"succeeded={stats.succeeded} dead={stats.dead}"
+            )
+            return 0
+        if args.jobs_command == "retry":
+            revived = queue.retry_dead(args.job_id)
+            if revived is None:
+                print(f"error: {args.job_id} is not a dead job", file=sys.stderr)
+                return 1
+            print(f"re-queued {revived.id} ({revived.job_type})")
+            return 0
+        if args.jobs_command == "purge":
+            status = JobStatus(args.status) if args.status else None
+            removed = queue.purge(status=status)
+            print(f"purged {removed} job(s)")
+            return 0
+        return 2
+    finally:
+        queue.close()
+
+
 def _cmd_worker(args: argparse.Namespace) -> int:
     """Run the background worker until SIGINT/SIGTERM (Phase 8)."""
     import logging
@@ -171,6 +300,32 @@ def _cmd_worker(args: argparse.Namespace) -> int:
 
     client = redis.Redis.from_url(args.redis_url or queue_settings.redis_url)
     queue = RedisQueue(client, prefix=queue_settings.prefix)
+
+    # Register the pipeline job types on this worker (crawl/extract/
+    # dedupe/embed/index/...), sharing the Redis queue for chaining.
+    from atlas.indexing.incremental import IndexLedger
+    from atlas.indexing.index import Index
+    from atlas.pipeline.context import PipelineContext
+    from atlas.pipeline.stages import register_pipeline_handlers
+
+    engine = sa.create_engine(settings.storage.database_url)
+    try:
+        content = ContentStore(settings.storage.data_dir / "content")
+        state_dir = settings.storage.data_dir / "crawl"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        context = PipelineContext(
+            settings=settings,
+            store=SqlDocumentStore(engine),
+            content=content,
+            index=Index(settings.storage.index_dir),
+            queue=queue,
+            ledger=IndexLedger(state_dir / "index-ledger.json"),
+            dedupe_index_path=state_dir / "duplicates.json",
+            crawl_state_dir=state_dir,
+        )
+        register_pipeline_handlers(context)
+    finally:
+        engine.dispose()
 
     handlers = available_handlers()
     if args.job_types:

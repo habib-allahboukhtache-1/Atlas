@@ -2,6 +2,65 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] - Phase 8: Crawler, Background Workers, Incremental Indexing
+
+### Added
+- In-house job system (`src/atlas/jobs/`, ADR 022): `Queue`
+  interface with in-memory (reference) and Redis implementations
+  (atomic Lua claim), at-least-once delivery stated honestly with
+  mandatory idempotent handlers, visibility timeouts + reaper,
+  exponential backoff with jitter, dead-letter queue, idempotency
+  keys, priority/FIFO ordering, per-type concurrency.
+- Worker loop (`Worker`): thread pool, per-type limits, claim
+  heartbeats, graceful drain on stop, structured logs with
+  job/worker IDs; `atlas worker` CLI with typed `QueueSettings`.
+- Crawler (`src/atlas/crawler/`, ADR 023): URL canonicalization,
+  empty-by-default allowlist, per-hop SSRF checks on resolved
+  addresses (redirects re-checked), robots.txt (groups,
+  longest-match, crawl-delay) cached per host, per-origin politeness
+  on every request, sitemaps (incl. indexes, gzip), manual redirect
+  handling with limits, size/content-type caps, conditional
+  requests, persistent priority frontier, per-URL crawl history,
+  resumable crawls.
+- Fake web server for tests (`tests/fakeweb.py` + committed
+  fixtures): pages, robots with crawl-delay, sitemap index,
+  redirects, 404/500, slow, oversized, binary, duplicates, request
+  timestamps. Tests never touch a real website.
+- Pipeline as jobs (`src/atlas/pipeline/`, ADR 024):
+  crawl -> extract -> dedupe -> embed -> index (+ submit_url,
+  bulk_import), each idempotent; `IngestionPipeline.ingest_bytes`
+  for fetched content.
+- Near-duplicate detection (`src/atlas/analysis/minhash.py`):
+  from-scratch shingling, Mersenne-prime MinHash, banded LSH; a
+  persistent duplicate registry stops near-duplicate pages.
+- Incremental indexing (`src/atlas/indexing/incremental.py`,
+  ADR 024): content-hash skip, delete + re-add, tombstones,
+  `Index.apply_changes` (one manifest write per batch) and
+  `Index.reload_if_stale` (per-request visibility).
+- Admin API (token auth, operator/viewer roles, closed by default)
+  and CLI: `atlas crawl`, `atlas jobs list/retry/purge`.
+- Docker Compose: Redis service, worker service (Dockerfile),
+  scaling via `--scale worker`; `make demo` crawls the bundled fake
+  site end to end.
+- Reliability tests: kill mid-job, resume crawl, restart-all,
+  ack-after-commit window, poison -> dead letter, backoff windows,
+  concurrent-search consistency.
+- Measurements (`docs/benchmarks/phase8-reliability.md`): crawl
+  21.4 req/s (fake site), indexing 609.8 docs/s, embedding
+  26.9 chunks/s, reaper recovery 6.8 ms (+ the 300 s visibility
+  floor).
+
+### Fixed
+- Politeness originally bypassed by redirect hops, robots and sitemap
+  fetches - moved into the fetcher (every request throttled).
+- Relative sitemap `<loc>` entries were not resolved against the
+  sitemap URL.
+- Redirect targets were delivered twice (final-URL delivery dedupe).
+- A document could be flagged as its own near-duplicate from stale LSH
+  bands; non-strict base64 silently accepted garbage.
+- Redis queue: zadd argument order, Lua scan re-popping unwanted jobs,
+  positional Lua args, bytes/str replies.
+
 ## [Unreleased] - Phase 7: Semantic and Hybrid Retrieval
 
 ### Added

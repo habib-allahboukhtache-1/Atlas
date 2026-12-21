@@ -78,6 +78,13 @@ class ApiSettings(BaseModel):
         ge=1,
         description="Top document terms that build the lexical similar-query (A5).",
     )
+    admin_token: str | None = Field(
+        default=None,
+        description="Operator bearer token for /admin routes; None disables the admin API.",
+    )
+    admin_read_token: str | None = Field(
+        default=None, description="Read-only (viewer) bearer token for /admin GET routes."
+    )
 
 
 class ChunkingConfig(BaseModel):
