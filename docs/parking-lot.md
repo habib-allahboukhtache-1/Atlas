@@ -97,6 +97,19 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
 - DNS-rebinding-proof connecting (resolve -> pin IP -> connect):
   documented residual risk in ADR 023.
 
+## Phase 9: Analytics & Control Room
+- OpenTelemetry tracing (API -> retrieval -> fusion -> rerank): parked
+  per ADR 026 - no hosted backend allowed, a local collector stack is
+  out of scope, and stage timings + job statuses already carry the
+  same information.
+- Prometheus/Grafana containers next to the built-in control room:
+  `/metrics` is scrape-compatible, but the dashboards must stand
+  alone (ADR 026); add them only if an external scrape is wanted.
+- Rollup/pre-aggregated analytics tables: on-demand SQL aggregates
+  are enough at dev traffic; revisit at production volume.
+- Index constellation and pipeline theater (PLAN § 2.4 A/G): still
+  parked after Phase 9.
+
 ## Phase 12: Expansion (Post v1.0)
 - Learning-to-Rank (LTR) model using XGBoost / LightGBM.
 - Multilingual and Arabic/Darija custom stemmer and morphological analyzer.
