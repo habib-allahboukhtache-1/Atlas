@@ -157,6 +157,30 @@ class Index:
         """Segment file paths in commit order (oldest first)."""
         return [segment.path for segment in self._segments]
 
+    def segment_table(self) -> list[dict[str, object]]:
+        """Per-segment rows for the control room (Phase 9).
+
+        name, bytes on disk, documents carried, and file age from mtime.
+        Honest current state: the index directory does not retain a
+        version history (each manifest is replaced atomically).
+        """
+        import datetime
+
+        rows: list[dict[str, object]] = []
+        for segment in self._segments:
+            stat = segment.path.stat()
+            rows.append(
+                {
+                    "name": segment.path.parent.name,
+                    "bytes": stat.st_size,
+                    "documents": len(segment.document_ids()),
+                    "modified": datetime.datetime.fromtimestamp(
+                        stat.st_mtime, datetime.UTC
+                    ).isoformat(timespec="seconds"),
+                }
+            )
+        return rows
+
     # --- read API (Phase 4 surface) ---------------------------------------------------
 
     def document_ids(self) -> list[uuid.UUID]:

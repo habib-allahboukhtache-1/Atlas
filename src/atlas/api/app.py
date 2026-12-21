@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from atlas.api.admin import router as admin_router
+from atlas.api.analytics_routes import router as analytics_router
 from atlas.api.errors import register_error_handlers
 from atlas.api.observability import ObservabilityMiddleware
 from atlas.api.routes import router as v1_router
@@ -126,4 +127,5 @@ def create_app(
 
     app.include_router(v1_router, prefix=f"/api/{API_VERSION}")
     app.include_router(admin_router, prefix=f"/api/{API_VERSION}")
+    app.include_router(analytics_router, prefix=f"/api/{API_VERSION}")
     return app

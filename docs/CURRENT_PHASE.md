@@ -67,7 +67,7 @@ visible "includes synthetic traffic" filter/label.
       heartbeat + index gauges, process CPU/heap; authenticated
       `/metrics`; structured JSON logs with request/job IDs; OTel
       tracing decision recorded.
-- [ ] **A3 — analytics admin API**: search/index/crawl/health/
+- [x] **A3 — analytics admin API**: search/index/crawl/health/
       evaluation endpoints behind the existing token auth with
       role checks (401/403 tested), time ranges + bucketing,
       efficient SQL aggregates; evaluation history listing +

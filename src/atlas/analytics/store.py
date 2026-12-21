@@ -133,6 +133,34 @@ class EventStore:
             }
 
     # -- aggregates -------------------------------------------------------
+    def crawl_analytics(self, *, start: datetime, end: datetime) -> dict[str, object]:
+        """Crawl-event aggregates over a window (counts + distributions).
+
+        Empty when nothing was crawled in the window - callers render
+        "no data yet", never placeholders.
+        """
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                sa.select(
+                    crawl_events.c.status,
+                    crawl_events.c.outcome,
+                    crawl_events.c.domain,
+                ).where(crawl_events.c.timestamp >= start, crawl_events.c.timestamp < end)
+            ).all()
+        status_counts: dict[int, int] = {}
+        outcome_counts: dict[str, int] = {}
+        by_domain: dict[str, int] = {}
+        for status, outcome, domain in rows:
+            status_counts[int(status)] = status_counts.get(int(status), 0) + 1
+            outcome_counts[str(outcome)] = outcome_counts.get(str(outcome), 0) + 1
+            by_domain[str(domain)] = by_domain.get(str(domain), 0) + 1
+        return {
+            "urls_processed": len(rows),
+            "status_distribution": sorted(status_counts.items()),
+            "outcome_distribution": sorted(outcome_counts.items()),
+            "domain_distribution": sorted(by_domain.items(), key=lambda kv: (-kv[1], kv[0])),
+        }
+
     def search_analytics(
         self,
         *,
