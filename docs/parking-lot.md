@@ -87,6 +87,16 @@ This document tracks ideas, enhancements, and stretch goals deferred from earlie
   parked after Phase 7: constellation needs embedding projections
   at UI scale, Search Lab needs a wider configuration surface.
 
+## Phase 8: Crawler & Workers
+- JavaScript-rendering crawler (headless browser) for SPA pages.
+- Distributed queue beyond a single Redis (Kafka/NATS) - the Queue
+  interface keeps it swappable (ADR 022).
+- Wildcard domain allowlist entries and per-path robots extensions.
+- Distributed politeness across machines (per-domain leases are
+  process-local in v1).
+- DNS-rebinding-proof connecting (resolve -> pin IP -> connect):
+  documented residual risk in ADR 023.
+
 ## Phase 12: Expansion (Post v1.0)
 - Learning-to-Rank (LTR) model using XGBoost / LightGBM.
 - Multilingual and Arabic/Darija custom stemmer and morphological analyzer.
