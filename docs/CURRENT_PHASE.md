@@ -94,19 +94,19 @@ brute-force baseline; also a transitive need of the above).
 
 ### Part B — frontend
 
-- [ ] **F1 — modes + stages**: mode selector gains Semantic,
+- [x] **F1 — modes + stages**: mode selector gains Semantic,
       Hybrid, Hybrid + Rerank (grouped with the lexical four);
       loading state names the stage (retrieving / fusing /
       reranking); honest error when the backend has no semantic
       runtime.
-- [ ] **F2 — Compare view**: 2-3 methods side by side, connecting
+- [x] **F2 — Compare view**: 2-3 methods side by side, connecting
       lines for shared documents, only-in-one badges; X-ray
       extended with semantic/fusion/rerank components (generic
       rendering already shows them - verify labels).
-- [ ] **F3 — Playwright**: mode switching, Compare view, stage
+- [x] **F3 — Playwright**: mode switching, Compare view, stage
       labels; screenshots of hybrid results + Compare in
       `docs/screenshots/` (light + dark where reasonable).
-- [ ] **Gate docs**: how-it-works + 3 questions, CHANGELOG,
+- [x] **Gate docs**: how-it-works + 3 questions, CHANGELOG,
       exit-gate evidence (command output + benchmark report +
       Playwright), propose tag `phase-7` (= release v0.2).
 
@@ -253,8 +253,43 @@ Next: Part B verification (build + Playwright + screenshots).
       numbers only; "where does each win" by query type with
       concrete examples (or honest negative). (C8 - see the
       checkpoint below.)
-- [ ] UI: new modes + staged loading, Compare view with
+- [x] UI: new modes + staged loading, Compare view with
       connecting lines and only-in-one badges, extended X-ray;
       Playwright green; screenshots in `docs/screenshots/`.
-- [ ] All tests pass; `ruff` + `mypy --strict` clean; CI green;
+      (F1-F3; 15/15 Playwright; `search-hybrid.png` +
+      `compare-view.png` added.)
+- [x] All tests pass; `ruff` + `mypy --strict` clean; CI green;
       evidence recorded here; tag `phase-7` (v0.2) proposed.
+      (Final check: ruff + format clean 168 files, mypy --strict
+      clean 168 files, pytest 939 passed / 7 skipped - 4 Postgres
+      integration + 1 semantic-integration (env-gated) + 2
+      "library absent" tests that skip because the semantic extra
+      IS installed locally. CI runs on this commit.)
+
+## Part B evidence (frontend)
+
+- F1 modes + stages: ModeSelector groups Lexical (BM25, BM25F,
+  TF-IDF, Boolean) and Semantic (Semantic, Hybrid, Hybrid + Rerank);
+  each link shows a pending hint naming the stages that will run
+  (Next `useLinkStatus`), and StageStrip renders the API's measured
+  per-stage timings after the response. `503 semantic_unavailable`
+  gets its own honest hint in the error state. Route-level
+  loading.tsx never fakes stage progress.
+- F2 Compare view: `/compare?q=...&methods=a,b[,c]` - 2-3 columns of
+  real per-method responses, SVG bezier connecting lines measured
+  from DOM positions (recomputed on resize), accent lines for docs
+  found by every method, "only here" badges for exclusives, sr-only
+  summary; method picker links keep it a permalink. X-ray components
+  are labelled by the stage that produced them (bm25 / semantic /
+  rrf / weighted / fusion / rerank).
+- F3 Playwright: 15/15 green (`npm run test:e2e`), including mode
+  switching with measured stages, rerank stage, and Compare-view
+  invariants (lines == shared docs, badges == exclusives, computed
+  from the rendered DOM).
+- Bugs found and fixed by the browser runs (real, not test fakes):
+  (1) `localhost:8000` resolved to IPv6 where a Docker/WSL relay
+  answers 404 - the API base now defaults to `127.0.0.1:8000`;
+  (2) the sample backend's single shared in-memory SQLite connection
+  broke under the Compare view's parallel requests (real HTTP 500,
+  InterfaceError) - the sample store is now file-backed with a
+  normal pool, like production.

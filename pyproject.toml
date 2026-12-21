@@ -32,6 +32,10 @@ dev = [
     # >=1.11 prefers it and deprecates httpx, and newer starlette will
     # drop the httpx fallback entirely. No shipped code imports it.
     "httpx2>=2.0",
+    # Test-only: lets CI run the Qdrant vector-store parity test (ADR
+    # 020) in embedded local mode. Lightweight next to the semantic
+    # extra's torch; no shipped code requires it.
+    "qdrant-client>=1.12",
 ]
 # TEST-ONLY metric cross-check (ADR 012 section 4): verifies our
 # from-scratch metrics in tests; never imported by shipped code.

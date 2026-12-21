@@ -37,7 +37,10 @@ def _isolate_registry() -> object:
 
 
 def test_four_lexical_methods_registered() -> None:
-    assert method_names() == ("bm25", "bm25f", "boolean", "tfidf")
+    # The registry is the documented Phase 7 seam, so later phases add
+    # names to it (semantic/hybrid/...). This test pins the Phase 4
+    # contract: the four lexical methods are registered.
+    assert {"bm25", "bm25f", "boolean", "tfidf"} <= set(method_names())
 
 
 def test_unknown_method_raises_with_options() -> None:

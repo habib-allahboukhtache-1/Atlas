@@ -36,6 +36,20 @@ test("capture gate screenshots", async ({ page }) => {
   await expect(page.getByText("tf=2 df=5 weight=1")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/search-xray.png` });
 
+  // Phase 7: hybrid results with the measured stage strip.
+  await page.goto("/search?q=telescope&method=hybrid");
+  await expect(page.getByLabel("Measured pipeline stages")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/search-hybrid.png` });
+
+  // Phase 7: the Compare view with connecting lines.
+  await page.goto("/compare?q=telescope&methods=bm25,hybrid,hybrid_rerank");
+  await expect(
+    page.getByRole("heading", { name: /Hybrid \(RRF\)/ }),
+  ).toBeVisible();
+  await page.waitForTimeout(500); // let lines measure after layout
+  await page.screenshot({ path: `${SHOTS}/compare-view.png` });
+
+  await page.goto("/search?q=telescope");
   await page
     .getByRole("heading", { name: "Telescope Shaped Keyholes" })
     .getByRole("link")

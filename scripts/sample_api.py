@@ -51,24 +51,22 @@ from atlas.ingestion.store import SqlDocumentStore  # noqa: E402
 def build_stack(
     root: Path, persistent: bool
 ) -> tuple[SqlDocumentStore, Index, ContentStore, sa.Engine, int]:
-    """Build (or, when persistent, reuse) the sample stack under root."""
-    if persistent:
-        root.mkdir(parents=True, exist_ok=True)
-        db_path = root / "sample.db"
-        engine = sa.create_engine(
-            f"sqlite:///{db_path}",
-            connect_args={"check_same_thread": False},
-        )
-        already_built = db_path.exists()
-    else:
-        # StaticPool + check_same_thread=False: uvicorn serves from
-        # worker threads and in-memory SQLite must stay one shared DB.
-        engine = sa.create_engine(
-            "sqlite://",
-            poolclass=sa.pool.StaticPool,
-            connect_args={"check_same_thread": False},
-        )
-        already_built = False
+    """Build (or, when persistent, reuse) the sample stack under root.
+
+    The metadata store is always a FILE-backed SQLite: uvicorn serves
+    requests from several threads, and a single shared in-memory
+    connection breaks the moment two searches run concurrently (the
+    Compare view does exactly that - it was a real HTTP 500,
+    InterfaceError). A file DB gives SQLAlchemy a normal connection
+    pool, one connection per thread, like production Postgres.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    db_path = root / "sample.db"
+    engine = sa.create_engine(
+        f"sqlite:///{db_path}",
+        connect_args={"check_same_thread": False},
+    )
+    already_built = persistent and db_path.exists()
     metadata.create_all(engine)
     store = SqlDocumentStore(engine)
     content = ContentStore(root / "content")

@@ -2,6 +2,67 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] - Phase 7: Semantic and Hybrid Retrieval
+
+### Added
+- Chunking (`src/atlas/embeddings/chunking.py`, ADR 018): headings
+  first (located sequentially, missing headings skipped safely),
+  then 800-char windows with 120-char overlap snapped to word
+  boundaries; exact source offsets, heading context, deterministic
+  chunk IDs. 19 tests pin offsets, coverage, determinism.
+- Embedding service (ADR 019): `Embedder` protocol with versioned
+  metadata (model, dim, version), a hashing fake for tests (models
+  never download in tests), and a lazy Sentence Transformers
+  implementation (semantic extra, batched, CPU). Real measured CPU
+  throughput recorded in ADR 019 and the Phase 7 report.
+- Vector store (ADR 020): `VectorStore` protocol, exact
+  brute-force baseline, and Qdrant (per-version collections,
+  deterministic point IDs, in-search metadata filters identical to
+  the lexical ones, thresholds); Qdrant service in
+  docker-compose.dev.yml. Parity test pins Qdrant == brute force.
+- Resumable embedding builds (`embeddings/build.py`): skips
+  existing points, reports chunks/s, survives missing content.
+- Semantic retrieval (ADR 021): best-chunk (max-pool) aggregation
+  to documents with exact chunk offsets carried to snippets.
+- Hybrid fusion (`retrieval/fusion.py`, `docs/algorithms/fusion.md`):
+  Reciprocal Rank Fusion (k configurable, default 60) and
+  min-max weighted score fusion, with exact-fraction hand values
+  and edge cases pinned.
+- Cross-encoder reranking (`ranking/rerank.py`): `Reranker`
+  protocol, fake for tests, lazy real implementation; top-N over
+  fused results with measured latency reported in the explanation.
+- Hybrid pipeline (`retrieval/hybrid.py`): lexical + vector legs,
+  fusion, optional rerank; explain components (BM25 contribution,
+  semantic similarity, per-retriever ranks, fusion score, rerank
+  delta) fsum exactly to the displayed score.
+- API: methods `semantic | hybrid | hybrid_rerank`; query anatomy
+  carries the embedding model/version; measured per-stage timings
+  in the response; honest `503 semantic_unavailable`; the search
+  cache key includes the embedding version (regeneration invalidates
+  it). Lazy semantic runtime built once per app.
+- Evaluation (ADR 012 extension): semantic/hybrid/hybrid_rerank/
+  hybrid_weighted registered in the Phase 5 runner; query-type
+  classifier (`evaluation/query_types.py`); `scripts/run_phase7_eval.py`
+  produced `docs/benchmarks/phase7-semantic/` on SciFact with
+  train-only tuning and held-out dev numbers - hybrid 0.8444 vs
+  bm25 0.8011 NDCG@10 (p = 0.0005), rare-term queries still won by
+  lexical, natural-language by semantic, with the reranker honestly
+  losing to plain hybrid.
+- Frontend: Semantic / Hybrid / Hybrid + Rerank modes with staged
+  pending hints and measured stage strips; Compare view (2-3
+  methods, connecting lines, "only here" badges); X-ray labels by
+  stage; Playwright coverage for mode switching and Compare.
+- `semantic` extra (`sentence-transformers`, `qdrant-client`),
+  `numpy` as a base dependency; `.env.example` documents semantic
+  settings.
+
+### Fixed
+- Qdrant local mode rejects `query_points` params even as `None` -
+  the exact-search parameter is now sent only in server mode (local
+  mode is exact by construction).
+- Autocomplete dropdown opening on mount with an initial value
+  (B2 regression) - completions now fetch only after real typing.
+
 ## [Unreleased] - Phase 6: Search API, Query Processing, UI Skeleton
 
 ### Added

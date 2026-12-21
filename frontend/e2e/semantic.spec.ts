@@ -63,6 +63,7 @@ test("compare view: lines join shared docs, badges mark exclusives", async ({ pa
   const exclusive = [...union].filter(
     (id) => docIdsPerCol.filter((col) => col.includes(id)).length === 1,
   );
-  const badges = await page.getByText("only here").count();
+  // exact: the sr-only summary also mentions the phrase "only here".
+  const badges = await page.getByText("only here", { exact: true }).count();
   expect(badges).toBe(exclusive.length);
 });
