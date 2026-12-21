@@ -59,6 +59,40 @@ _MANIFEST_TMP: Final = "manifest.json.tmp"
 _CHECKSUM_SIZE: Final = 32
 
 
+def _replace_with_retry(source: Path, target: Path, attempts: int = 20) -> None:
+    """``os.replace`` retrying transient Windows sharing violations.
+
+    On Windows a concurrent reader holding the target open makes the
+    atomic replace fail with PermissionError (POSIX rename never does);
+    the reader closes within milliseconds, so bounded retries keep the
+    commit atomic AND successful. The last attempt raises unchanged.
+    """
+    import time
+
+    for attempt in range(1, attempts + 1):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(0.01)
+
+
+def _rmtree_with_retry(path: Path, attempts: int = 20) -> None:
+    """``shutil.rmtree`` retrying transient Windows sharing violations."""
+    import time
+
+    for attempt in range(1, attempts + 1):
+        try:
+            shutil.rmtree(path)
+            return
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(0.01)
+
+
 class IndexCorruptionError(Exception):
     """Raised when the index directory fails any integrity check."""
 
@@ -450,7 +484,7 @@ class Index:
         )
         tmp_path = self._root / _MANIFEST_TMP
         tmp_path.write_text(payload, encoding="utf-8")
-        os.replace(tmp_path, self._root / _MANIFEST_FILE)
+        _replace_with_retry(tmp_path, self._root / _MANIFEST_FILE)
 
     def _reap_unreferenced(self) -> None:
         """Delete segment directories the manifest does not list (orphans)."""
@@ -459,7 +493,7 @@ class Index:
         keep = set(self._names)
         for entry in self._segments_dir.iterdir():
             if entry.is_dir() and entry.name not in keep:
-                shutil.rmtree(entry)
+                _rmtree_with_retry(entry)
 
     def _load(self) -> None:
         manifest_path = self._root / _MANIFEST_FILE

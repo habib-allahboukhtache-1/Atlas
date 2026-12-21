@@ -155,20 +155,50 @@ Each line: real commit, real test/lint state at that commit.
   timings and job statuses carry the same data). 7 hand-computed
   metrics tests + the endpoint contract test (401, live series,
   real search counters). ruff + mypy --strict clean (213 files).
+- A3 — analytics admin API (e0cc846): `api/analytics_routes.py` -
+  `/admin/analytics/{search,index,crawl,health,evaluation,
+  evaluation/diff}` behind the Phase 8 token auth with role checks,
+  ISO time windows + bucketing, exact SQL aggregates (crawl
+  distributions via `EventStore.crawl_analytics` - no SQL in
+  routes), live index analytics (vocabulary, postings, per-segment
+  table via the new `Index.segment_table`, documents per domain,
+  honest version-history note), health (workers from heartbeat
+  keys, queue depth, error rate, latest failures) and evaluation
+  history + per-query diff over the committed reports. 13 tests:
+  every route 401s without a valid token, exact aggregates from
+  known inserted events, a series changes when an event is added,
+  window validation, 503 without an event store, diff 404s.
+  ruff + mypy --strict clean (215 files).
+
+### Checkpoint (A1-A3 complete)
+
+Backend items 1-3 are done. Full check in this commit: ruff + format
+clean, mypy --strict clean (215 files), pytest **1090 passed / 13
+skipped in 291.92s**. The checkpoint run also exposed a REAL
+concurrency bug (not a flaky test): on Windows, a reader holding
+manifest.json open during a commit made `os.replace` fail with
+`PermissionError` (sharing violation; ~25% of stress runs).
+`Index`'s commit and reap now retry transient sharing violations
+(bounded, 20 x 10 ms) - 12/12 stress runs pass afterwards. POSIX
+never showed it; the fix is in the product, not the test.
+
+Next: Part B (control room UI, Search Lab, load script, Playwright).
 
 ## Exit Gate
 
-- [ ] Events: typed, stored in PostgreSQL with migrations + time
+- [x] Events: typed, stored in PostgreSQL with migrations + time
       indexes; privacy policy documented and enforced (no IPs/
       identities; hashing by default; flag for raw text; rotating
-      random session token); retention + purge tested.
-- [ ] Metrics: Prometheus-style endpoint (authenticated) with
+      random session token); retention + purge tested. (A1; the
+      only correlating value is a random per-request id - no
+      session identity exists at all, docs/privacy.md.)
+- [x] Metrics: Prometheus-style endpoint (authenticated) with
       request/search/error/queue/job/worker/index/cache/process
       series; structured JSON logs with request/job IDs; OTel
-      decision recorded.
-- [ ] Analytics API: every listed family behind token auth with
+      decision recorded. (A2, ADR 026 - OTel parked with reason.)
+- [x] Analytics API: every listed family behind token auth with
       role checks (401/403 tested); ranges/bucketing; exact
-      aggregates asserted from inserted events.
+      aggregates asserted from inserted events. (A3.)
 - [ ] Control room: login + redirects, Overview, Search, Index,
       Crawl, Documents, Evaluation, Configuration pages on the
       design system in both themes; actions call the real admin
