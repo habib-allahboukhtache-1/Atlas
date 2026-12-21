@@ -287,6 +287,56 @@ class Index:
         self._commit([encode_from_records([tombstone], {}, compressed=self._compressed)])
         return True
 
+    def apply_changes(
+        self,
+        adds: Sequence[tuple[uuid.UUID, Mapping[str, TokenStream]]] = (),
+        deletes: Sequence[uuid.UUID] = (),
+    ) -> None:
+        """Apply deletes and adds as ONE commit (Phase 8, ADR 024).
+
+        The batch is the unit of consistency: a reader opening the
+        manifest sees the whole previous version or the whole new
+        one, never a half-applied batch (tombstones and new documents
+        land in the same manifest write). Deletes of non-live docs are
+        skipped; an empty batch commits nothing.
+        """
+        segments_data: list[bytes] = []
+        tombstoned = [
+            DocSource(doc=doc_id, lengths={}, tombstone=True)
+            for doc_id in deletes
+            if self._owners.get(doc_id) is not None
+        ]
+        if tombstoned:
+            segments_data.append(encode_from_records(tombstoned, {}, compressed=self._compressed))
+        if adds:
+            builder = IndexBuilder()
+            for doc_id, fields in adds:
+                builder.add_document(doc_id, fields)
+            segments_data.append(encode_segment(builder, compressed=self._compressed))
+        if segments_data:
+            self._commit(segments_data)
+
+    def reload_if_stale(self) -> bool:
+        """Re-read the manifest; reload the view when another process committed.
+
+        The API process holds one long-lived ``Index``; background
+        workers commit to the same directory from other processes. This
+        is the per-request freshness check of the Phase 8 visibility
+        rule (ADR 024): cheap manifest read, full reload only on change.
+        Returns True when a reload happened.
+        """
+        manifest_path = self._root / _MANIFEST_FILE
+        if not manifest_path.exists():
+            return False
+        try:
+            version = json.loads(manifest_path.read_text(encoding="utf-8")).get("version")
+        except (OSError, ValueError):
+            return False
+        if not isinstance(version, int) or version == self._commit_no:
+            return False
+        self._load()
+        return True
+
     def merge_all(self) -> None:
         """Rewrite all live documents into one segment; drop the rest.
 

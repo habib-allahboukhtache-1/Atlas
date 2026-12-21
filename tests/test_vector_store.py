@@ -209,6 +209,13 @@ def test_qdrant_matches_brute_force_topk(qdrant_store: QdrantVectorStore) -> Non
         assert _ids(actual) == _ids(expected)
         assert [hit.score for hit in actual] == pytest.approx([hit.score for hit in expected])
     assert qdrant_store.count(VERSION) == brute.count(VERSION)
+
+    # Per-document delete (incremental indexing, ADR 024) on both.
+    expected_removed = brute.delete_document(DOC_A, VERSION)
+    removed = qdrant_store.delete_document(DOC_A, VERSION)
+    assert removed == expected_removed == 2
+    assert qdrant_store.count(VERSION) == brute.count(VERSION)
+
     qdrant_store.delete_version(VERSION)
     assert qdrant_store.count(VERSION) == 0
 

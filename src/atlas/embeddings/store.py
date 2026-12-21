@@ -158,6 +158,15 @@ class VectorStore(Protocol):
         """Number of points stored under an embedding version."""
         ...
 
+    def delete_document(self, doc_id: uuid.UUID, version: str) -> int:
+        """Delete every chunk point of one document in one version.
+
+        Used by incremental indexing (ADR 024): a tombstoned document
+        leaves no vectors behind, and a changed document's stale chunks
+        are gone before its new ones arrive.
+        """
+        ...
+
     def delete_version(self, version: str) -> None:
         """Drop one embedding version; other versions are untouched."""
         ...
@@ -218,6 +227,13 @@ class BruteForceVectorStore:
 
     def count(self, version: str) -> int:
         return len(self._by_version.get(version, {}))
+
+    def delete_document(self, doc_id: uuid.UUID, version: str) -> int:
+        bucket = self._by_version.get(version, {})
+        doomed = [pid for pid, (_v, payload) in bucket.items() if payload.doc_id == doc_id]
+        for pid in doomed:
+            del bucket[pid]
+        return len(doomed)
 
     def delete_version(self, version: str) -> None:
         self._by_version.pop(version, None)
@@ -344,6 +360,29 @@ class QdrantVectorStore:
         if name not in existing:
             return 0
         return int(self._client.count(collection_name=name, exact=True).count)
+
+    def delete_document(self, doc_id: uuid.UUID, version: str) -> int:
+        from qdrant_client import models
+
+        name = self._collection(version)
+        existing = {c.name for c in self._client.get_collections().collections}
+        if name not in existing:
+            return 0
+        before = int(self._client.count(collection_name=name, exact=True).count)
+        self._client.delete(
+            collection_name=name,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="doc_id", match=models.MatchValue(value=str(doc_id))
+                        )
+                    ]
+                )
+            ),
+        )
+        after = int(self._client.count(collection_name=name, exact=True).count)
+        return before - after
 
     def delete_version(self, version: str) -> None:
         name = self._collection(version)

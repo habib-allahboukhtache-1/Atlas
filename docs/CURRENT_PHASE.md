@@ -90,11 +90,11 @@ test through the Docker Compose service).
       hash + MinHash near-duplicate) -> embed -> index, each stage a
       job type resuming from its own state; re-running a stage
       never duplicates data.
-- [ ] **W6 — incremental indexing**: unchanged hash skipped;
+- [x] **W6 — incremental indexing**: unchanged hash skipped;
       changed -> delete + re-add lexical and vector update; 404/
       removed -> tombstone after N failures; visibility rule
       documented and tested.
-- [ ] **W7 — index/queue consistency**: index version advances only
+- [x] **W7 — index/queue consistency**: index version advances only
       after a batch is fully committed; concurrent searches see a
       consistent snapshot (tested).
 - [ ] **W8 — reliability tests**: kill worker mid-job (retried, no
@@ -170,6 +170,21 @@ Each line: real commit, real test/lint state at that commit.
   (193 files), mypy --strict clean (193 files), pytest 1018
   passed / 13 skipped (6 Redis integration gated by
   ATLAS_REDIS_URL).
+- W6+W7 — incremental indexing + consistency (this line ships in
+  the W6/W7 commit): `Index.apply_changes` (deletes + adds in ONE
+  manifest write - the batch is the unit of consistency) and
+  `Index.reload_if_stale` (per-request freshness for long-lived
+  readers, the visibility rule in code); `indexing/incremental.py`
+  with the `IndexLedger` (doc -> indexed hash + version, atomic
+  JSON), `apply_batch` classifying CREATED/UPDATED/UNCHANGED/
+  TOMBSTONED/MISSING, hash-based skip, delete+re-add, tombstone
+  cleanup and ledger-after-commit ordering; `VectorStore.
+  delete_document` in both implementations for stale vectors.
+  8 tests incl. the concurrent-search test: a reader thread
+  observing searches during a batch only ever sees the full
+  before or the full after snapshot, and exactly one commit per
+  batch is asserted by manifest version. ruff + mypy --strict
+  clean (195 files).
 
 ## Exit Gate
 
