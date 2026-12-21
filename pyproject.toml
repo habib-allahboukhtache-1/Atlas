@@ -19,6 +19,10 @@ dependencies = [
     # Vector math for the brute-force baseline store (ADR 020); pure
     # linear algebra, no search logic. Also needed by the semantic extra.
     "numpy>=1.26",
+    # Redis-backed job queue (ADR 022): the PLAN-mandated backend for
+    # the Phase 8 workers. A transport/storage client only - the queue
+    # semantics and the worker loop are ours (atlas/jobs/).
+    "redis>=5.0",
 ]
 
 [project.optional-dependencies]

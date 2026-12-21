@@ -163,6 +163,25 @@ class SemanticSettings(BaseModel):
     )
 
 
+class QueueSettings(BaseModel):
+    """Background job queue and worker settings (Phase 8, ADR 022)."""
+
+    redis_url: str = Field(
+        default="redis://127.0.0.1:6379/0", description="Redis URL for the job queue."
+    )
+    prefix: str = Field(default="atlas:jobs", description="Redis key prefix.")
+    concurrency: int = Field(default=2, gt=0, description="Worker threads.")
+    per_type_concurrency: int = Field(default=1, gt=0, description="Threads per job type.")
+    visibility_timeout: float = Field(
+        default=300.0, gt=0, description="Seconds before a dead worker's claim is re-queued."
+    )
+    heartbeat_interval: float = Field(default=60.0, gt=0)
+    poll_interval: float = Field(default=0.2, gt=0)
+    backoff_base_seconds: float = Field(default=1.0, gt=0)
+    backoff_cap_seconds: float = Field(default=60.0, gt=0)
+    max_attempts: int = Field(default=3, ge=1, description="Default attempts per job.")
+
+
 class EvalConfig(BaseModel):
     """Evaluation settings (runner implemented in Phase 5)."""
 
@@ -193,6 +212,7 @@ class AtlasSettings(BaseSettings):
     evaluation: EvalConfig = Field(default_factory=EvalConfig)
     api: ApiSettings = Field(default_factory=ApiSettings)
     semantic: SemanticSettings = Field(default_factory=SemanticSettings)
+    queue: QueueSettings = Field(default_factory=QueueSettings)
 
     def to_run_config(self) -> dict[str, Any]:
         """Deterministic dict for embedding into evaluation reports."""
@@ -217,4 +237,5 @@ def isolated_settings() -> AtlasSettings:
         evaluation=EvalConfig(),
         api=ApiSettings(),
         semantic=SemanticSettings(),
+        queue=QueueSettings(),
     )

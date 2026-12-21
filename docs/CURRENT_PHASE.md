@@ -64,12 +64,12 @@ test through the Docker Compose service).
 
 - [ ] **W0 — phase docs**: this file, ADR 022-024, parking-lot
       updates.
-- [ ] **W1 — job system** (`src/atlas/jobs/`): Job model (id, type,
+- [x] **W1 — job system** (`src/atlas/jobs/`): Job model (id, type,
       payload, status queued/running/succeeded/failed/dead, attempts,
       timestamps, idempotency key), `Queue` protocol, `InMemoryQueue`
       and `RedisQueue`, exponential backoff + jitter, dead-letter,
       visibility timeout, concurrency limits, graceful shutdown.
-- [ ] **W2 — worker process**: `atlas worker` (job types +
+- [x] **W2 — worker process**: `atlas worker` (job types +
       concurrency from settings), structured logs with job/request
       IDs, signal shutdown; two workers on one queue never run the
       same job (tested).
@@ -124,6 +124,27 @@ test through the Docker Compose service).
 ## Progress Evidence
 
 Each line: real commit, real test/lint state at that commit.
+
+- P8-0 — phase docs (b854082): CURRENT_PHASE rewrite, ADR 022-024,
+  parking-lot updates.
+- W1+W2 — job system + worker (this line ships in the W1/W2
+  commit): `jobs/models.py` (immutable Job lifecycle),
+  `jobs/backoff.py` (exponential, capped, jittered - seeded),
+  `jobs/queue.py` (the Queue contract), `jobs/memory.py` (the
+  reference implementation), `jobs/redis_queue.py` (atomic Lua
+  claim/promote/reap, per-version keys), `jobs/worker.py` (thread
+  pool, per-type concurrency, heartbeats, graceful drain,
+  structured logs), `jobs/registry.py` (job type -> handler) and
+  `atlas worker` in the CLI with `QueueSettings` typed config.
+  11 in-memory semantics tests + 6 real-Redis integration tests
+  (docker redis on :6380 locally; env-gated `ATLAS_REDIS_URL`) +
+  6 worker tests (two workers never run the same job - 30 jobs,
+  3 workers, exactly-once execution verified; per-type limits;
+  graceful shutdown drains a running job; poison -> dead letter).
+  Real bugs the Redis tests caught: redis-py `zadd` argument
+  order, Lua scan popping the same unwanted job twice, positional
+  vs keyword Lua args, bytes vs str replies. ruff + mypy
+  --strict clean.
 
 ## Exit Gate
 

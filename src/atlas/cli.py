@@ -48,6 +48,29 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="index root (default: ATLAS_STORAGE__INDEX_DIR)",
     )
+    worker = sub.add_parser("worker", help="run background workers (Phase 8)")
+    worker.add_argument(
+        "--job-types",
+        type=str,
+        default=None,
+        help="comma-separated job types (default: all registered)",
+    )
+    worker.add_argument("--concurrency", type=int, default=None, help="worker threads")
+    worker.add_argument(
+        "--per-type-concurrency", type=int, default=None, help="threads per job type"
+    )
+    worker.add_argument(
+        "--redis-url",
+        type=str,
+        default=None,
+        help="queue Redis URL (default: ATLAS_QUEUE__REDIS_URL)",
+    )
+    worker.add_argument(
+        "--max-iterations",
+        type=int,
+        default=None,
+        help="stop after N claim attempts (default: run until signalled)",
+    )
     eval_parser = sub.add_parser("eval", help="run evaluations (Phase 5)")
     eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)
     run = eval_sub.add_parser("run", help="evaluate one config and write reports")
@@ -70,6 +93,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_ingest(args)
     if args.command == "rebuild-index":
         return _cmd_rebuild_index(args)
+    if args.command == "worker":
+        return _cmd_worker(args)
     if args.command == "eval":
         try:
             if args.eval_command == "run":
@@ -124,6 +149,73 @@ def _cmd_rebuild_index(args: argparse.Namespace) -> int:
         f"(no cleaned content) — {report.num_docs} live doc(s) in "
         f"{report.segments} segment(s) at {index_root}"
     )
+    return 0
+
+
+def _cmd_worker(args: argparse.Namespace) -> int:
+    """Run the background worker until SIGINT/SIGTERM (Phase 8)."""
+    import logging
+    import signal
+    import threading
+
+    from atlas.jobs.backoff import BackoffPolicy
+    from atlas.jobs.redis_queue import RedisQueue
+    from atlas.jobs.registry import available_handlers
+    from atlas.jobs.worker import Worker, WorkerConfig
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    settings = load_settings()
+    queue_settings = settings.queue
+
+    import redis
+
+    client = redis.Redis.from_url(args.redis_url or queue_settings.redis_url)
+    queue = RedisQueue(client, prefix=queue_settings.prefix)
+
+    handlers = available_handlers()
+    if args.job_types:
+        wanted = {name.strip() for name in args.job_types.split(",") if name.strip()}
+        unknown = wanted - set(handlers)
+        if unknown:
+            print(
+                f"unknown job type(s): {', '.join(sorted(unknown))}; "
+                f"registered: {', '.join(sorted(handlers)) or '(none)'}",
+                file=sys.stderr,
+            )
+            return 2
+        handlers = {name: handler for name, handler in handlers.items() if name in wanted}
+    if not handlers:
+        print("no job handlers registered - nothing to run", file=sys.stderr)
+        return 2
+
+    config = WorkerConfig(
+        concurrency=args.concurrency or queue_settings.concurrency,
+        per_type_concurrency=args.per_type_concurrency or queue_settings.per_type_concurrency,
+        visibility_timeout=queue_settings.visibility_timeout,
+        heartbeat_interval=queue_settings.heartbeat_interval,
+        poll_interval=queue_settings.poll_interval,
+        backoff=BackoffPolicy(
+            base_seconds=queue_settings.backoff_base_seconds,
+            cap_seconds=queue_settings.backoff_cap_seconds,
+        ),
+    )
+    worker = Worker(queue, handlers, config)
+    stop = threading.Event()
+
+    def on_signal(signum: int, _frame: object) -> None:
+        print(f"worker {worker.worker_id}: signal {signum}, draining...", flush=True)
+        worker.stop()
+        stop.set()
+
+    signal.signal(signal.SIGINT, on_signal)
+    signal.signal(signal.SIGTERM, on_signal)
+    print(
+        f"worker {worker.worker_id}: types={','.join(sorted(handlers))} "
+        f"concurrency={config.concurrency} redis={args.redis_url or queue_settings.redis_url}",
+        flush=True,
+    )
+    worker.run(max_iterations=args.max_iterations)
+    queue.close()
     return 0
 
 
