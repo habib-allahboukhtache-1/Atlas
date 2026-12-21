@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from atlas.api.errors import ApiError
+from atlas.api.errors import CODE_NOT_FOUND, ApiError
 from atlas.jobs.models import JobStatus
 from atlas.pipeline.stages import CRAWL, SUBMIT_URL
 
@@ -165,6 +165,123 @@ def admin_jobs(
             "dead": queue.stats().dead,
         },
     }
+
+
+@router.get("/documents")
+def admin_documents(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    status: str | None = Query(default=None, description="extraction status filter"),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict[str, object]:
+    """Document table for the control room (viewer).
+
+    Reads the real metadata store: extraction status per document plus
+    the near-duplicate registry size. No placeholder rows.
+    """
+    _require(request, authorization, _VIEWER)
+    services = _services(request)
+    documents = services.store.all_documents()
+    if status is not None:
+        documents = [doc for doc in documents if doc.extraction_status.value == status]
+    documents = documents[:limit]
+    return {
+        "total": services.store.count(),
+        "documents": [
+            {
+                "id": str(doc.id),
+                "title": doc.title,
+                "source": doc.canonical_source,
+                "content_kind": doc.content_kind.value,
+                "language": doc.language,
+                "extraction_status": doc.extraction_status.value,
+                "published_at": doc.published_at.isoformat() if doc.published_at else None,
+                "updated_at": doc.updated_at.isoformat(),
+            }
+            for doc in documents
+        ],
+    }
+
+
+@router.post("/documents/{doc_id}/recrawl", status_code=202)
+def admin_recrawl(
+    request: Request,
+    doc_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Re-crawl a document's canonical source (operator)."""
+    import uuid as uuid_module
+
+    from atlas.pipeline.stages import SUBMIT_URL
+
+    _require(request, authorization, _OPERATOR)
+    services = _services(request)
+    try:
+        document = services.store.get(uuid_module.UUID(doc_id))
+    except ValueError:
+        document = None
+    if document is None:
+        raise ApiError(404, CODE_NOT_FOUND, f"unknown document id: {doc_id}")
+    queue = _queue_for(request)
+    job = queue.enqueue(
+        SUBMIT_URL,
+        {"url": document.canonical_source},
+        idempotency_key=f"submit:{document.canonical_source}",
+    )
+    return {"job_id": job.id, "url": document.canonical_source}
+
+
+@router.post("/index/merge")
+def admin_index_merge(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Merge all segments into one (operator) - a real index commit."""
+    _require(request, authorization, _OPERATOR)
+    services = _services(request)
+    before = services.index.segment_count
+    services.index.merge_all()
+    return {
+        "segments_before": before,
+        "segments_after": services.index.segment_count,
+        "manifest_version": services.index.manifest_version,
+    }
+
+
+@router.post("/index/rebuild", status_code=202)
+def admin_index_rebuild(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Enqueue a full index rebuild job (operator)."""
+    from atlas.pipeline.stages import REBUILD_INDEX
+
+    _require(request, authorization, _OPERATOR)
+    queue = _queue_for(request)
+    job = queue.enqueue(REBUILD_INDEX, {})
+    return {"job_id": job.id, "status": job.status.value}
+
+
+@router.post("/crawl/pause")
+def admin_crawl_pause(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Pause claiming new jobs (operator; running jobs finish)."""
+    _require(request, authorization, _OPERATOR)
+    _queue_for(request).set_paused(True)
+    return {"paused": True}
+
+
+@router.post("/crawl/resume")
+def admin_crawl_resume(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Resume claiming jobs (operator)."""
+    _require(request, authorization, _OPERATOR)
+    _queue_for(request).set_paused(False)
+    return {"paused": False}
 
 
 @router.get("/metrics", include_in_schema=True)

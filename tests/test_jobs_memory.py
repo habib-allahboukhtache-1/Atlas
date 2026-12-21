@@ -132,6 +132,15 @@ def test_idempotency_key_dedupes_live_jobs_only(queue: InMemoryQueue) -> None:
     assert fourth.id != first.id
 
 
+def test_pause_blocks_claiming_until_resumed(queue: InMemoryQueue) -> None:
+    queue.enqueue("t", {})
+    queue.set_paused(True)
+    assert queue.is_paused()
+    assert queue.dequeue(worker_id="w", visibility_timeout=5) is None
+    queue.set_paused(False)
+    assert queue.dequeue(worker_id="w", visibility_timeout=5) is not None
+
+
 def test_ack_and_fail_require_running(queue: InMemoryQueue) -> None:
     job = queue.enqueue("t", {})
     with pytest.raises(ValueError, match="not running"):

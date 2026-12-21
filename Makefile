@@ -6,7 +6,7 @@ VENV ?= .venv
 PYTHON := $(VENV)/Scripts/python.exe
 PIP := $(VENV)/Scripts/pip.exe
 
-.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean dev dev-api dev-frontend sample-data
+.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean dev dev-api dev-frontend sample-data load
 
 all: lint test
 
@@ -74,6 +74,13 @@ sample-data:
 # and search the result - no Docker, no network needed.
 demo:
 	$(PYTHON) scripts/demo_crawl.py
+
+# Phase 9: exercise the dashboards with clearly labeled SYNTHETIC
+# traffic against a running API (`make dev` in another terminal).
+# Override: make load LOAD_ARGS="--rate 5 --duration 60 --click-rate 0.2"
+LOAD_ARGS ?= --rate 2 --duration 20 --methods bm25,hybrid --click-rate 0.2
+load:
+	$(PYTHON) scripts/load_traffic.py $(LOAD_ARGS)
 
 clean:
 	rm -rf $(VENV) .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage

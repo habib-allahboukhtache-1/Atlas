@@ -392,6 +392,15 @@ class RedisQueue:
             dead=count(JobStatus.DEAD),
         )
 
+    def set_paused(self, paused: bool) -> None:
+        if paused:
+            self._redis.set(self._key("paused"), "1")
+        else:
+            self._redis.delete(self._key("paused"))
+
+    def is_paused(self) -> bool:
+        return bool(self._redis.exists(self._key("paused")))
+
     def close(self) -> None:
         self._redis.close()
 

@@ -115,8 +115,28 @@ def main() -> None:
         print("semantic modes: enabled (local open-source models)", flush=True)
     else:
         print("semantic modes: unavailable (install the semantic extra)", flush=True)
+    settings = isolated_settings()
+    # Analytics: events land in the same SQLite file, so the control
+    # room (`make load` + admin API) has real data to show.
+    from atlas.analytics.schema import metadata as analytics_metadata
+    from atlas.analytics.store import EventStore
+
+    analytics_metadata.create_all(engine)
+    event_store = EventStore(engine)
+    admin_configured = (
+        settings.api.admin_token is not None or settings.api.admin_read_token is not None
+    )
+    print(
+        "admin API: "
+        + (
+            "enabled (tokens from the environment)"
+            if admin_configured
+            else "closed - set ATLAS_API__ADMIN_TOKEN / ATLAS_API__ADMIN_READ_TOKEN to open it"
+        ),
+        flush=True,
+    )
     app = create_app(
-        settings=isolated_settings(),
+        settings=settings,
         store=store,
         index=index,
         content=content,
@@ -124,6 +144,7 @@ def main() -> None:
         embedder=embedder,
         reranker=reranker,
         vector_store=vector_store,
+        event_store=event_store,
     )
     port = int(os.environ.get("ATLAS_SAMPLE_PORT", "8000"))
     print(f"sample API serving on :{port}", flush=True)

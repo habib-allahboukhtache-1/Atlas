@@ -122,6 +122,14 @@ class Queue(Protocol):
         """Counts per status right now."""
         ...
 
+    def set_paused(self, paused: bool) -> None:
+        """Pause/resume claiming (workers keep running jobs, take no new ones)."""
+        ...
+
+    def is_paused(self) -> bool:
+        """True while workers must not claim new jobs."""
+        ...
+
     def close(self) -> None:
         """Release backing resources (no-op for memory)."""
         ...

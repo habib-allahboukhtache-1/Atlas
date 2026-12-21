@@ -214,6 +214,10 @@ class Worker:
                 if max_iterations is not None and iterations >= max_iterations:
                     break
                 iterations += 1
+                if self._queue.is_paused():
+                    # Operators paused the queue: claim nothing new.
+                    self._stop.wait(self._config.poll_interval)
+                    continue
                 free = self._free_types()
                 if not free:
                     self._stop.wait(self._config.poll_interval)

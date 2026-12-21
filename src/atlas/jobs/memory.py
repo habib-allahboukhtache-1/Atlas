@@ -37,6 +37,7 @@ class InMemoryQueue:
         self._jobs: dict[str, Job] = {}
         self._claims: dict[str, _Claim] = {}
         self._idem: dict[str, str] = {}  # idempotency key -> live job id
+        self._paused = False
         self._lock = threading.Lock()
 
     # -- producer ---------------------------------------------------------
@@ -89,6 +90,8 @@ class InMemoryQueue:
 
         now = utcnow()
         with self._lock:
+            if self._paused:
+                return None
             candidates = [
                 job
                 for job in self._jobs.values()
@@ -233,6 +236,14 @@ class InMemoryQueue:
             succeeded=counts[JobStatus.SUCCEEDED],
             dead=counts[JobStatus.DEAD],
         )
+
+    def set_paused(self, paused: bool) -> None:
+        with self._lock:
+            self._paused = paused
+
+    def is_paused(self) -> bool:
+        with self._lock:
+            return self._paused
 
     def close(self) -> None:
         return None

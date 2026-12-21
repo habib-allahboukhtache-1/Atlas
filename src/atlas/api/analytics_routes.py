@@ -325,6 +325,85 @@ def analytics_evaluation(
     return {"reports": reports}
 
 
+@router.post("/evaluation/run", status_code=202)
+def analytics_evaluation_run(
+    request: Request,
+    body: dict[str, Any],
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Enqueue a REAL lab evaluation with the given parameters (operator).
+
+    Validates through LabParams (so a bad method/split/benchmark is a 422
+    before any job exists), then enqueues an ``eval`` job; the report is
+    fetched by job id once the worker has run the experiment runner.
+    """
+    from atlas.api.admin import _OPERATOR
+    from atlas.evaluation.lab import LabParams
+
+    _require(request, authorization, _OPERATOR)
+    queue = _queue_or_503(request)
+    try:
+        params = LabParams.model_validate(body)
+    except ValueError as error:
+        raise ApiError(422, "validation_error", str(error)) from None
+    job = queue.enqueue("eval", params.model_dump(mode="json"))
+    return {"job_id": job.id, "status": job.status.value, "params": params.model_dump(mode="json")}
+
+
+@router.get("/evaluation/reports/{job_id}")
+def analytics_evaluation_report(
+    request: Request,
+    job_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """One lab report by job id, or the job's real status while pending."""
+    _require(request, authorization, _VIEWER)
+    from atlas.evaluation.lab import load_lab_report
+
+    report = load_lab_report(job_id)
+    if report is not None:
+        return {"ready": True, "job_id": job_id, "report": report}
+    services = _services(request)
+    queue = services.queue
+    job = queue.get(job_id) if queue is not None else None
+    if job is None:
+        raise ApiError(404, CODE_NOT_FOUND, f"no lab report or job for {job_id}")
+    return {
+        "ready": False,
+        "job_id": job_id,
+        "status": job.status.value,
+        "attempts": job.attempts,
+        "error": job.error,
+    }
+
+
+@router.get("/evaluation/lab")
+def analytics_evaluation_lab_history(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict[str, Any]:
+    """Saved lab reports, newest first (summaries only)."""
+    _require(request, authorization, _VIEWER)
+    from atlas.evaluation.lab import LAB_REPORTS_DIR, load_lab_report, report_summary
+
+    paths = sorted(
+        LAB_REPORTS_DIR.glob("*.json"), key=lambda path: path.stat().st_mtime, reverse=True
+    )[:limit]
+    entries = []
+    for path in paths:
+        report = load_lab_report(path.stem)
+        if report is not None:
+            entries.append({"job_id": path.stem, **report_summary(report)})
+    return {"reports": entries}
+
+
+def _queue_or_503(request: Request):  # type: ignore[no-untyped-def]
+    from atlas.api.admin import _queue_for
+
+    return _queue_for(request)
+
+
 @router.get("/evaluation/diff")
 def analytics_evaluation_diff(
     request: Request,

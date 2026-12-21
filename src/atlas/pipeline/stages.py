@@ -59,6 +59,8 @@ EMBED = "embed"
 INDEX = "index"
 SUBMIT_URL = "submit_url"
 BULK_IMPORT = "bulk_import"
+EVAL = "eval"
+REBUILD_INDEX = "rebuild_index"
 
 _CONTENT_KIND_BY_TYPE = {
     "text/html": ContentKind.HTML,
@@ -163,6 +165,8 @@ def register_pipeline_handlers(context: PipelineContext) -> None:
     register_handler(INDEX, lambda job: _index(context, job))
     register_handler(SUBMIT_URL, lambda job: _submit_url(context, job))
     register_handler(BULK_IMPORT, lambda job: _bulk_import(context, job))
+    register_handler(EVAL, lambda job: _eval(context, job))
+    register_handler(REBUILD_INDEX, lambda job: _rebuild_index(context, job))
 
 
 # --- crawl --------------------------------------------------------------------
@@ -266,6 +270,51 @@ def _bulk_import(context: PipelineContext, job: Job) -> None:
     if not report.ok:
         failed = [i.canonical_source for i in report.items if i.status.value == "failed"]
         raise RuntimeError(f"bulk import had failures: {failed}")
+
+
+def _rebuild_index(context: PipelineContext, job: Job) -> None:
+    """Control-room action: a real full index rebuild from the store."""
+    from atlas.indexing.rebuild import rebuild_index
+
+    report = rebuild_index(context.store, context.content, context.index.root)
+    logger.info(
+        "index rebuilt",
+        extra={
+            "job_id": job.id,
+            "indexed": report.indexed,
+            "num_docs": report.num_docs,
+            "segments": report.segments,
+        },
+    )
+
+
+def _eval(context: PipelineContext, job: Job) -> None:
+    """Search Lab run: the REAL experiment runner, saved by job id (ADR 027)."""
+    from atlas.evaluation.lab import LabParams, run_lab, save_lab_report
+    from atlas.evaluation.runner import canonical_sources_by_uuid
+
+    params = LabParams.model_validate(job.payload)
+
+    def document_text(doc_id: uuid.UUID) -> str:
+        try:
+            body, _headings = context.content.load_cleaned(doc_id)
+        except (OSError, ValueError):
+            return ""
+        return body
+
+    report = run_lab(
+        params,
+        index=context.index,
+        doc_id_by_uuid=canonical_sources_by_uuid(context.store),
+        semantic=context.semantic,
+        reranker=context.reranker,
+        document_text=document_text,
+    )
+    save_lab_report(job.id, report)
+    logger.info(
+        "lab evaluation done",
+        extra={"job_id": job.id, "method": params.method, "ndcg": report["metrics"]["ndcg"]},
+    )
 
 
 # --- extract ------------------------------------------------------------------
