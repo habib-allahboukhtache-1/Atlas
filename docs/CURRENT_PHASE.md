@@ -73,13 +73,13 @@ test through the Docker Compose service).
       concurrency from settings), structured logs with job/request
       IDs, signal shutdown; two workers on one queue never run the
       same job (tested).
-- [ ] **W3 — crawler** (`src/atlas/crawler/`): frontier (priority +
+- [x] **W3 — crawler** (`src/atlas/crawler/`): frontier (priority +
       depth), URL canonicalization, duplicate detection, sitemaps
       (incl. indexes), robots cache, fetch with redirect limits,
       retries, timeouts, content-type/size checks, conditional
       requests, crawl history. Fake web server fixtures + SSRF
       tests.
-- [ ] **Checkpoint** after W1-W3: full check (ruff, mypy --strict,
+- [x] **Checkpoint** after W1-W3: full check (ruff, mypy --strict,
       pytest), checkpoint note here, then continue.
 
 - [ ] **W4 — ingestion integration**: fetched pages through the
@@ -145,6 +145,31 @@ Each line: real commit, real test/lint state at that commit.
   order, Lua scan popping the same unwanted job twice, positional
   vs keyword Lua args, bytes vs str replies. ruff + mypy
   --strict clean.
+- W3 — crawler (this line ships in the W3 commit):
+  `crawler/urls.py` (canonicalization: case, default ports,
+  fragments, tracking params, sorted query, slashes,
+  trailing-slash policy), `crawler/policy.py` (CrawlPolicy with
+  EMPTY default allowlist, SSRF check over every resolved address
+  incl. IPv4-mapped IPv6, contact-URL UA validation),
+  `crawler/robots.py` (group precedence, longest-match Allow/
+  Disallow, crawl-delay, per-host cache), `crawler/sitemap.py`
+  (urlset/index, gzip), `crawler/fetch.py` (manual redirects with
+  per-hop SSRF + politeness on EVERY hop incl. robots/sitemaps/
+  retries, size cap, content-type check, conditional requests,
+  backoff), `crawler/frontier.py` (priority+depth heap, dedupe,
+  JSON persistence), `crawler/history.py` (per-URL state,
+  atomic JSON), `crawler/crawl.py` (the loop, sitemap seeding,
+  redirect delivery dedupe, tombstoning). `tests/fakeweb.py` +
+  committed fixtures (pages, robots with crawl-delay, sitemap
+  index, redirects, 404/500, slow, oversized, binary,
+  duplicates). 62 crawler tests, all against the fake server.
+  Real bugs the tests drove out: politeness bypassed by redirect
+  hops/robots/sitemaps (moved into the fetcher), relative sitemap
+  <loc>s unresolved, redirect targets delivered twice, frontier
+  resume needed persistence. Checkpoint full check: ruff clean
+  (193 files), mypy --strict clean (193 files), pytest 1018
+  passed / 13 skipped (6 Redis integration gated by
+  ATLAS_REDIS_URL).
 
 ## Exit Gate
 

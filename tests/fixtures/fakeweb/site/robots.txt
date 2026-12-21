@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /private
+Allow: /private/public.html
+Crawl-delay: 0.05

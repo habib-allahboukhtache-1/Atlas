@@ -16,12 +16,16 @@ import threading
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 import pytest
 
 from atlas.jobs.backoff import BackoffPolicy
 from atlas.jobs.models import JobStatus
 from atlas.jobs.redis_queue import RedisQueue
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ATLAS_REDIS_URL") is None,
@@ -32,16 +36,16 @@ NO_JITTER = BackoffPolicy(base_seconds=10.0, cap_seconds=100.0, jitter=0.0)
 
 
 @pytest.fixture()
-def queue() -> RedisQueue:
+def queue() -> Iterator[RedisQueue]:
     pytest.importorskip("redis")
     import redis
 
-    client = redis.Redis.from_url(  # type: ignore[attr-defined]
+    client = redis.Redis.from_url(
         os.environ["ATLAS_REDIS_URL"], decode_responses=True
     )
     unique = f"test:{uuid.uuid4().hex}"
     built = RedisQueue(client, prefix=unique)
-    yield built  # type: ignore[misc]
+    yield built
     # Isolate every test: drop this run's keys.
     for key in client.scan_iter(match=f"{unique}:*"):
         client.delete(key)
