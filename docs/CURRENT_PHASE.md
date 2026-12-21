@@ -54,7 +54,7 @@ visible "includes synthetic traffic" filter/label.
 
 - [ ] **P9-0 — phase docs**: this file, ADR 025-027, parking-lot
       updates.
-- [ ] **A1 — event model + storage + privacy**: typed events,
+- [x] **A1 — event model + storage + privacy**: typed events,
       PostgreSQL schema (migration 0002, time-range indexes),
       recorder wired into search/click paths, privacy policy
       (hashed queries by default, rotating session token, no IPs),
@@ -115,6 +115,29 @@ visible "includes synthetic traffic" filter/label.
 ## Progress Evidence
 
 Each line: real commit, real test/lint state at that commit.
+
+- P9-0 — phase docs (b2ac1f9): CURRENT_PHASE rewrite, ADR 025-027,
+  parking-lot updates.
+- A1 — events + privacy + retention (this line ships in the A1
+  commit): `analytics/events.py` (typed Search/Click/Crawl events;
+  job data stays in the Phase 8 job system), `analytics/schema.py`
+  + Alembic migration 0002 (time-range indexes; applied and verified
+  against a fresh SQLite DB), `analytics/store.py` (record, exact
+  percentile math, bucket floors, SQL aggregates with synthetic
+  filtering, retention purge), salted query hashing with a
+  data-dir-generated salt (`api/analytics_support.py`), search-event
+  recording in the API path (cache hits flagged, failures not
+  recorded, analytics failures never break search), the opt-in
+  click endpoint, `X-Atlas-Synthetic` marking and
+  `atlas analytics purge`. `docs/privacy.md` is normative.
+  19 tests: no forbidden column can exist (schema-level privacy),
+  hash salting/normalization, hand-computed percentiles (one of MY
+  hand values was wrong - 39.0, not 38.5 - the test was corrected,
+  the code was right), exact aggregates from known events, synthetic
+  exclusion, per-table purge, flag-gated query text, click opt-in,
+  422 validation. A real timezone bug surfaced: SQLite returns naive
+  datetimes, shifting UTC buckets by the local offset (fixed with
+  as_utc on read). ruff + mypy --strict clean (210 files).
 
 ## Exit Gate
 

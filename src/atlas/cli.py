@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
     jobs_retry.add_argument("job_id", type=str)
     jobs_purge = jobs_sub.add_parser("purge", help="delete jobs")
     jobs_purge.add_argument("--status", type=str, default=None, help="only this status")
+    analytics = sub.add_parser("analytics", help="analytics maintenance (Phase 9)")
+    analytics_sub = analytics.add_subparsers(dest="analytics_command", required=True)
+    purge = analytics_sub.add_parser("purge", help="delete events past retention")
+    purge.add_argument(
+        "--before", type=str, default=None, help="ISO timestamp (default: retention window)"
+    )
     worker = sub.add_parser("worker", help="run background workers (Phase 8)")
     worker.add_argument(
         "--job-types",
@@ -116,6 +122,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_crawl(args)
     if args.command == "jobs":
         return _cmd_jobs(args)
+    if args.command == "analytics":
+        return _cmd_analytics(args)
     if args.command == "eval":
         try:
             if args.eval_command == "run":
@@ -279,6 +287,29 @@ def _cmd_jobs(args: argparse.Namespace) -> int:
         return 2
     finally:
         queue.close()
+
+
+def _cmd_analytics(args: argparse.Namespace) -> int:
+    """Analytics maintenance: the retention purge (Phase 9, ADR 025)."""
+    from datetime import UTC, datetime
+
+    from atlas.analytics.store import EventStore
+
+    settings = load_settings()
+    engine = sa.create_engine(settings.storage.database_url)
+    try:
+        store = EventStore(engine)
+        if args.before:
+            before = datetime.fromisoformat(args.before)
+            if before.tzinfo is None:
+                before = before.replace(tzinfo=UTC)
+            removed = store.purge(before=before)
+        else:
+            removed = store.purge_expired(settings.analytics.retention_days)
+    finally:
+        engine.dispose()
+    print(f"purged {removed} event(s)")
+    return 0
 
 
 def _cmd_worker(args: argparse.Namespace) -> int:

@@ -28,6 +28,7 @@ ENDPOINT_TESTS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/search"): "tests/test_api_search.py",
     ("GET", "/api/v1/documents/{doc_id}"): "tests/test_api_documents.py",
     ("GET", "/api/v1/documents/{doc_id}/similar"): "tests/test_api_documents.py",
+    ("POST", "/api/v1/search/click"): "tests/test_api_analytics.py",
     ("GET", "/api/v1/suggestions"): "tests/test_api_query_tools.py",
     ("GET", "/api/v1/autocomplete"): "tests/test_api_query_tools.py",
     ("POST", "/api/v1/admin/crawl"): "tests/test_api_admin.py",

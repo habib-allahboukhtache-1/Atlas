@@ -17,6 +17,7 @@ from atlas.query.log import QueryLog
 if TYPE_CHECKING:
     import sqlalchemy as sa
 
+    from atlas.analytics.store import EventStore
     from atlas.api.cache import SearchCache
     from atlas.api.query_layer import QueryLayer
     from atlas.api.search_service import RankingSnapshot
@@ -64,6 +65,12 @@ class Services:
 
     queue: Queue | None = None
     """Job queue for the admin routes (Phase 8); None -> honest 503."""
+
+    event_store: EventStore | None = None
+    """Analytics event store (Phase 9); None -> analytics recording off."""
+
+    analytics_salt: str | None = None
+    """Resolved query-hash salt (cached; see analytics_support)."""
 
     query_log: QueryLog = field(default_factory=QueryLog)
     """In-process popular-query log feeding autocomplete (ADR 015)."""

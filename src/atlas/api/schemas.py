@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 __all__ = [
     "AutocompleteItem",
     "AutocompleteResponse",
+    "ClickRequest",
     "Correction",
     "ErrorResponse",
     "Expansion",
@@ -265,6 +266,19 @@ class SearchResponse(BaseModel):
         default_factory=list,
         description="Measured per-stage timings (semantic modes; empty for lexical).",
     )
+    request_id: str = Field(
+        default="",
+        description="Random per-request ID; joins click events to this search (ADR 025).",
+    )
+
+
+class ClickRequest(BaseModel):
+    """``POST /api/v1/search/click`` body (opt-in click tracking)."""
+
+    request_id: str = Field(min_length=1, description="The search response's request_id.")
+    doc_id: str = Field(min_length=1, description="Clicked result's document UUID.")
+    rank: int = Field(ge=1, description="1-based rank of the clicked result.")
+    synthetic: bool = False
 
 
 class DocumentResponse(BaseModel):

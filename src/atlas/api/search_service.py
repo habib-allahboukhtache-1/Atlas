@@ -137,12 +137,19 @@ def search_cache_for(services: Services) -> SearchCache[RankingSnapshot]:
     return cache
 
 
-def run_search(services: Services, request: SearchRequest) -> SearchResponse:
-    """Execute one search request end to end (see module docstring)."""
+def run_search(
+    services: Services, request: SearchRequest, *, synthetic: bool = False
+) -> SearchResponse:
+    """Execute one search request end to end (see module docstring).
+
+    ``synthetic`` marks the event as load-script traffic (never a real
+    user); it changes nothing about the search itself.
+    """
     api = services.settings.api
     _enforce_limits(request, api.max_query_length, api.max_page_size, api.max_result_window)
 
     started = time.perf_counter()
+    request_id = _new_request_id()
     analyzer = query_analyzer()
     services.query_log.record(normalize_text(request.query))
 
@@ -168,7 +175,15 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
         # snippets are rebuilt from the live store on every hit, so a
         # body file deleted since the miss yields a null snippet (A4),
         # and took_ms measures this request's real work.
-        return _render(services, request, cached, started)
+        return _finish(
+            services,
+            request,
+            _render(services, request, cached, started),
+            started,
+            cache_hit=True,
+            synthetic=synthetic,
+            request_id=request_id,
+        )
 
     if has_explicit_syntax(request.query):
         # Deliberate syntax: parsed as-is; a syntax error surfaces as a
@@ -192,7 +207,15 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
             # Stop-word-only or empty after analysis: honest zero result.
             snapshot = _empty_snapshot(request)
             cache.put(cache_key, version, snapshot)
-            return _render(services, request, snapshot, started)
+            return _finish(
+                services,
+                request,
+                _render(services, request, snapshot, started),
+                started,
+                cache_hit=False,
+                synthetic=synthetic,
+                request_id=request_id,
+            )
         effective = processed.effective
         corrections = [
             Correction(original=c.original, corrected=c.corrected) for c in processed.corrections
@@ -221,7 +244,7 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
     stems = query_stems(parsed, analyzer)
 
     if runtime is not None:
-        return _run_semantic(
+        semantic_response = _run_semantic(
             services,
             request,
             runtime,
@@ -237,6 +260,15 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
             version=version,
             analyzer=analyzer,
             started=started,
+        )
+        return _finish(
+            services,
+            request,
+            semantic_response,
+            started,
+            cache_hit=False,
+            synthetic=synthetic,
+            request_id=request_id,
         )
 
     window = request.page * request.page_size
@@ -270,7 +302,76 @@ def run_search(services: Services, request: SearchRequest) -> SearchResponse:
         anatomy=anatomy,
     )
     cache.put(cache_key, version, snapshot)
-    return _render(services, request, snapshot, started)
+    return _finish(
+        services,
+        request,
+        _render(services, request, snapshot, started),
+        started,
+        cache_hit=False,
+        synthetic=synthetic,
+        request_id=request_id,
+    )
+
+
+def _finish(
+    services: Services,
+    request: SearchRequest,
+    response: SearchResponse,
+    started: float,
+    *,
+    cache_hit: bool,
+    synthetic: bool,
+    request_id: str,
+) -> SearchResponse:
+    """Record the real search event, then return the response.
+
+    Recording must never break search: failures are swallowed (and the
+    event is simply lost - at-most-once analytics, stated in ADR 025).
+    Query text is stored only under the privacy flag; otherwise only its
+    salted hash leaves this function.
+    """
+    response = response.model_copy(update={"request_id": request_id})
+    event_store = services.event_store
+    settings = services.settings.analytics
+    if event_store is not None and settings.enabled:
+        try:
+            from atlas.analytics.events import SearchEvent, hash_query
+            from atlas.api.analytics_support import analytics_salt
+
+            event_store.record_search(
+                SearchEvent(
+                    request_id=request_id,
+                    query_hash=hash_query(request.query, analytics_salt(services)),
+                    query_text=request.query if settings.store_query_text else None,
+                    method=request.method,
+                    result_count=response.total,
+                    latency_ms=(time.perf_counter() - started) * 1000.0,
+                    cache_hit=cache_hit,
+                    corrected=bool(response.query.corrections),
+                    expanded=bool(response.query.expansions),
+                    synthetic=synthetic,
+                    filters={
+                        name: str(value)
+                        for name, value in (
+                            ("domain", request.domain),
+                            ("date_from", request.date_from),
+                            ("date_to", request.date_to),
+                            ("content_kind", request.content_kind),
+                            ("language", request.language),
+                        )
+                        if value is not None
+                    },
+                )
+            )
+        except Exception:
+            # Analytics must never break search: a lost event is acceptable,
+            # a failed search is not (at-most-once analytics, ADR 025).
+            import logging
+
+            logging.getLogger("atlas.analytics").warning(
+                "failed to record search event", exc_info=True
+            )
+    return response
 
 
 def _run_semantic(
@@ -369,6 +470,12 @@ def _run_semantic(
     )
     cache.put(cache_key, version, snapshot)
     return _render(services, request, snapshot, started)
+
+
+def _new_request_id() -> str:
+    from atlas.analytics.events import new_request_id
+
+    return new_request_id()
 
 
 def suggest(services: Services, query: str) -> SuggestionResponse:

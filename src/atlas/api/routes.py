@@ -10,11 +10,12 @@ from __future__ import annotations
 from datetime import date  # noqa: TC003 - FastAPI resolves annotations at runtime
 from typing import TYPE_CHECKING, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Header, Query, Request, Response
 
 from atlas.api.documents import find_similar, get_document
 from atlas.api.schemas import (
     AutocompleteResponse,
+    ClickRequest,
     DocumentResponse,
     FieldStatsResponse,
     IndexStatsResponse,
@@ -81,6 +82,11 @@ def search_get(
     date_to: date | None = Query(default=None, description="Inclusive latest published day (UTC)."),
     content_kind: str | None = Query(default=None, description="Content type, e.g. 'text/html'."),
     language: str | None = Query(default=None, description="Language, e.g. 'en'."),
+    synthetic: bool = Header(
+        default=False,
+        alias="X-Atlas-Synthetic",
+        description="Load-script traffic marker (never a real user).",
+    ),
 ) -> SearchResponse:
     services: Services = request.app.state.services
     return run_search(
@@ -97,6 +103,7 @@ def search_get(
             content_kind=content_kind,
             language=language,
         ),
+        synthetic=synthetic,
     )
 
 
@@ -106,9 +113,49 @@ def search_get(
     tags=["search"],
     summary="Search the index (JSON body flavor)",
 )
-def search_post(request: Request, body: SearchRequest) -> SearchResponse:
+def search_post(
+    request: Request,
+    body: SearchRequest,
+    synthetic: bool = Header(default=False, alias="X-Atlas-Synthetic"),
+) -> SearchResponse:
     services: Services = request.app.state.services
-    return run_search(services, body)
+    return run_search(services, body, synthetic=synthetic)
+
+
+@router.post(
+    "/search/click",
+    status_code=204,
+    tags=["search"],
+    summary="Record a result click (opt-in tracking; 204 either way)",
+)
+def search_click(request: Request, body: ClickRequest) -> Response:
+    """Record one click joined to its search by request_id (ADR 025).
+
+    Always 204: whether tracking is enabled is an operator setting, and
+    a disabled deployment must not turn a UI click into an error. The
+    event is stored only when click tracking is on.
+    """
+    import uuid as uuid_module
+
+    from atlas.analytics.events import ClickEvent
+
+    services: Services = request.app.state.services
+    try:
+        doc_id = uuid_module.UUID(body.doc_id)
+    except ValueError:
+        from atlas.api.errors import CODE_VALIDATION_ERROR, ApiError
+
+        raise ApiError(422, CODE_VALIDATION_ERROR, f"invalid document id: {body.doc_id}") from None
+    if services.settings.analytics.click_tracking and services.event_store is not None:
+        services.event_store.record_click(
+            ClickEvent(
+                request_id=body.request_id,
+                doc_id=doc_id,
+                rank=body.rank,
+                synthetic=body.synthetic,
+            )
+        )
+    return Response(status_code=204)
 
 
 @router.get(

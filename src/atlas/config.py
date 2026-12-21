@@ -170,6 +170,26 @@ class SemanticSettings(BaseModel):
     )
 
 
+class AnalyticsSettings(BaseModel):
+    """Event storage, privacy and retention (Phase 9, ADR 025)."""
+
+    enabled: bool = Field(default=True, description="Record search/click/crawl events.")
+    store_query_text: bool = Field(
+        default=False,
+        description="Store raw query text (privacy: hashed by default).",
+    )
+    hash_salt: str | None = Field(
+        default=None,
+        description="Salt for query hashing; when None a random salt is generated "
+        "once under the data dir (never committed).",
+    )
+    click_tracking: bool = Field(
+        default=False, description="Accept click events (opt-in, PLAN Phase 9)."
+    )
+    retention_days: int = Field(default=30, ge=1, description="Events older than this are purged.")
+    metrics_enabled: bool = Field(default=True, description="Serve the /metrics endpoint.")
+
+
 class CrawlerSettings(BaseModel):
     """Crawler policy from the environment (Phase 8, ADR 023).
 
@@ -252,6 +272,7 @@ class AtlasSettings(BaseSettings):
     semantic: SemanticSettings = Field(default_factory=SemanticSettings)
     queue: QueueSettings = Field(default_factory=QueueSettings)
     crawl: CrawlerSettings = Field(default_factory=CrawlerSettings)
+    analytics: AnalyticsSettings = Field(default_factory=AnalyticsSettings)
 
     def to_run_config(self) -> dict[str, Any]:
         """Deterministic dict for embedding into evaluation reports."""
@@ -278,4 +299,5 @@ def isolated_settings() -> AtlasSettings:
         semantic=SemanticSettings(),
         queue=QueueSettings(),
         crawl=CrawlerSettings(),
+        analytics=AnalyticsSettings(),
     )

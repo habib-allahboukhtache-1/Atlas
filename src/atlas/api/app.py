@@ -28,6 +28,7 @@ from atlas.ingestion.store import SqlDocumentStore
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
+    from atlas.analytics.store import EventStore
     from atlas.config import AtlasSettings
     from atlas.embeddings.service import Embedder
     from atlas.embeddings.store import VectorStore
@@ -50,6 +51,7 @@ def create_app(
     reranker: Reranker | None = None,
     vector_store: VectorStore | None = None,
     queue: Queue | None = None,
+    event_store: EventStore | None = None,
 ) -> FastAPI:
     """Build the API application.
 
@@ -83,6 +85,7 @@ def create_app(
         reranker=reranker,
         vector_store=vector_store,
         queue=queue,
+        event_store=event_store,
     )
 
     @asynccontextmanager
