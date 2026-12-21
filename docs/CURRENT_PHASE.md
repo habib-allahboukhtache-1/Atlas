@@ -82,11 +82,11 @@ test through the Docker Compose service).
 - [x] **Checkpoint** after W1-W3: full check (ruff, mypy --strict,
       pytest), checkpoint note here, then continue.
 
-- [ ] **W4 — ingestion integration**: fetched pages through the
+- [x] **W4 — ingestion integration**: fetched pages through the
       existing pipeline; direct URL submission + bulk import job
       types; fetch metadata stored (status, headers used, duration,
       final URL).
-- [ ] **W5 — pipeline as jobs**: crawl -> extract -> dedupe (exact
+- [x] **W5 — pipeline as jobs**: crawl -> extract -> dedupe (exact
       hash + MinHash near-duplicate) -> embed -> index, each stage a
       job type resuming from its own state; re-running a stage
       never duplicates data.
@@ -185,6 +185,30 @@ Each line: real commit, real test/lint state at that commit.
   before or the full after snapshot, and exactly one commit per
   batch is asserted by manifest version. ruff + mypy --strict
   clean (195 files).
+- W4+W5 — pipeline as jobs + dedupe (this line ships in the
+  W4/W5 commit): `IngestionPipeline.ingest_bytes` (fetched bytes
+  with a URL canonical source; loader routed by content kind
+  through a synthetic suffix path); `pipeline/context.py`
+  (PipelineContext with injectable everything) and
+  `pipeline/stages.py` registering crawl / extract / dedupe /
+  embed / index / submit_url / bulk_import handlers, each
+  idempotent and chaining by enqueue with (url, hash) or
+  (doc, hash) idempotency keys; `analysis/minhash.py` - from
+  scratch shingling, Mersenne-prime universal MinHash and banded
+  LSH with `best_near_duplicate`; `DuplicateRegistry` persists
+  signatures atomically. `CrawlerSettings` added to typed config
+  (empty allowlist default, loopback flag documented test-only).
+  9 MinHash tests (hand-computed permutation, seeded Jaccard
+  estimate vs true, LSH candidates) + 5 pipeline tests through a
+  real Worker: full chain, rerun idempotency (zero new commits),
+  kill-mid-job recovery via visibility timeout with no
+  duplicates, poison job dead-lettered while the crawl
+  continues, and interrupted-crawl resume equalling an
+  uninterrupted run. Real bugs caught: the dedupe registry could
+  mark a document as its own duplicate from stale bands (fixed in
+  BandIndex.add via replace-on-readd) and non-strict base64
+  silently accepted garbage (now validate=True). ruff + mypy
+  --strict clean (201 files).
 
 ## Exit Gate
 

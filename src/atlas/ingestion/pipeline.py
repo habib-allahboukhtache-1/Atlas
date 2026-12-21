@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from atlas.analysis.analyzer import Analyzer, index_analyzer
@@ -37,7 +38,7 @@ from atlas.ingestion.models import (
 from atlas.ingestion.store import DocumentStore, UpsertResult
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from datetime import datetime
 
     from atlas.ingestion.content_store import ContentStore
     from atlas.ingestion.loaders.base import Loader, RawItem
@@ -51,6 +52,15 @@ _SUFFIX_TO_KIND: dict[str, ContentKind] = {
     ".htm": ContentKind.HTML,
     ".jsonl": ContentKind.JSONL,
     ".pdf": ContentKind.PDF,
+}
+
+# Route fetched bytes to the right loader: only the suffix matters.
+_KIND_TO_PSEUDO_PATH: dict[ContentKind, str] = {
+    ContentKind.MARKDOWN: "fetched.md",
+    ContentKind.PLAIN_TEXT: "fetched.txt",
+    ContentKind.HTML: "fetched.html",
+    ContentKind.JSONL: "fetched.jsonl",
+    ContentKind.PDF: "fetched.pdf",
 }
 
 
@@ -131,6 +141,49 @@ class IngestionPipeline:
         except ExtractionError as exc:
             return self._record_failure(path, raw, str(exc))
         return IngestReport(tuple(self._ingest_item(item, loader) for item in items))
+
+    def ingest_bytes(
+        self,
+        canonical_source: str,
+        raw: bytes,
+        *,
+        kind: ContentKind,
+        published_at: datetime | None = None,
+    ) -> IngestReport:
+        """Ingest fetched bytes for a non-file source (Phase 8 crawler).
+
+        The canonical source is the URL, not a path: a synthetic path
+        with the kind's conventional suffix only routes to the right
+        loader, and each extracted item's source is replaced with the
+        real URL before the normal idempotent upsert.
+        """
+        from dataclasses import replace
+
+        pseudo = Path(_KIND_TO_PSEUDO_PATH[kind])
+        loader = next((c for c in self._loaders if c.can_load(pseudo)), None)
+        if loader is None:
+            return IngestReport(
+                (ItemResult(canonical_source, IngestStatus.FAILED, "no loader for kind"),)
+            )
+        try:
+            items = loader.load(pseudo, raw)
+        except ExtractionError as exc:
+            return self._record_failure(pseudo, raw, str(exc))
+        return IngestReport(
+            tuple(
+                self._ingest_item(
+                    replace(
+                        item,
+                        canonical_source=canonical_source,
+                        loaded=replace(item.loaded, published_at=published_at)
+                        if published_at is not None
+                        else item.loaded,
+                    ),
+                    loader,
+                )
+                for item in items
+            )
+        )
 
     def ingest_dir(self, root: Path) -> IngestReport:
         """Ingest every non-hidden file under ``root``, sorted for determinism."""

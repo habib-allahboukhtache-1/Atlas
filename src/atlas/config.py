@@ -163,6 +163,37 @@ class SemanticSettings(BaseModel):
     )
 
 
+class CrawlerSettings(BaseModel):
+    """Crawler policy from the environment (Phase 8, ADR 023).
+
+    The allowlist is EMPTY by default - nothing is ever crawled until a
+    domain is explicitly permitted.
+    """
+
+    allowed_domains: list[str] = Field(
+        default_factory=list, description="Explicit crawl allowlist (empty: crawl nothing)."
+    )
+    allow_loopback: bool = Field(
+        default=False, description="TEST/DEV ONLY: permit loopback (the fake web server)."
+    )
+    user_agent: str = Field(
+        default=(
+            "AtlasBot/0.1 (+https://github.com/habib-allahboukhtache-1/Atlas; "
+            "contact: atlas-crawler@example.invalid)"
+        ),
+        description="Crawler identity; must include a contact URL.",
+    )
+    requests_per_second: float = Field(default=1.0, gt=0)
+    request_timeout: float = Field(default=10.0, gt=0)
+    max_redirects: int = Field(default=5, ge=0)
+    max_page_bytes: int = Field(default=2_000_000, gt=0)
+    max_attempts: int = Field(default=3, ge=1)
+    max_depth: int = Field(default=3, ge=0)
+    max_pages: int = Field(default=100, ge=1)
+    respect_robots: bool = Field(default=True)
+    tombstone_after_failures: int = Field(default=3, ge=1)
+
+
 class QueueSettings(BaseModel):
     """Background job queue and worker settings (Phase 8, ADR 022)."""
 
@@ -213,6 +244,7 @@ class AtlasSettings(BaseSettings):
     api: ApiSettings = Field(default_factory=ApiSettings)
     semantic: SemanticSettings = Field(default_factory=SemanticSettings)
     queue: QueueSettings = Field(default_factory=QueueSettings)
+    crawl: CrawlerSettings = Field(default_factory=CrawlerSettings)
 
     def to_run_config(self) -> dict[str, Any]:
         """Deterministic dict for embedding into evaluation reports."""
@@ -238,4 +270,5 @@ def isolated_settings() -> AtlasSettings:
         api=ApiSettings(),
         semantic=SemanticSettings(),
         queue=QueueSettings(),
+        crawl=CrawlerSettings(),
     )
