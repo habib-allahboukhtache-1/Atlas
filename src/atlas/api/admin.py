@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from atlas.api.errors import ApiError
@@ -165,6 +165,28 @@ def admin_jobs(
             "dead": queue.stats().dead,
         },
     }
+
+
+@router.get("/metrics", include_in_schema=True)
+def admin_metrics(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> Response:
+    """Prometheus-text metrics (authenticated: metrics reveal traffic).
+
+    Every gauge is read from live system state at scrape time
+    (ADR 026): queue depth, index size, worker heartbeats, cache,
+    process CPU and Python heap.
+    """
+    _require(request, authorization, _VIEWER)
+    if not _services(request).settings.analytics.metrics_enabled:
+        raise ApiError(503, "metrics_disabled", "metrics are disabled in settings")
+    from atlas.api.observability import render_metrics
+
+    return Response(
+        content=render_metrics(_services(request)),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
 
 
 @router.get("/index/status")

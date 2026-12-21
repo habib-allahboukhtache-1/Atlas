@@ -386,6 +386,14 @@ def _cmd_worker(args: argparse.Namespace) -> int:
         ),
     )
     worker = Worker(queue, handlers, config)
+    heartbeat_key = f"{queue_settings.prefix}:worker:heartbeat:"
+
+    def write_heartbeat(worker_id: str) -> None:
+        # TTL key: a dead worker's heartbeat expires (Phase 9 metrics).
+        client.set(f"{heartbeat_key}{worker_id}", "1", ex=120)
+
+    worker.on_heartbeat = write_heartbeat
+    write_heartbeat(worker.worker_id)
     stop = threading.Event()
 
     def on_signal(signum: int, _frame: object) -> None:

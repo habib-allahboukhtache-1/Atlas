@@ -94,6 +94,8 @@ class Worker:
         self._stop = threading.Event()
         self._executor: ThreadPoolExecutor | None = None
         self._heartbeat: threading.Thread | None = None
+        self.on_heartbeat: Callable[[str], None] | None = None
+        """Optional liveness hook (Phase 9: writes the Redis heartbeat key)."""
 
     # -- bookkeeping ------------------------------------------------------
     @property
@@ -245,6 +247,8 @@ class Worker:
     def _start_heartbeat(self) -> None:
         def beat() -> None:
             while not self._stop.wait(self._config.heartbeat_interval):
+                if self.on_heartbeat is not None:
+                    self.on_heartbeat(self.worker_id)
                 with self._lock:
                     jobs = list(self._running.values())
                 for job in jobs:

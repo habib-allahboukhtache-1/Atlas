@@ -331,6 +331,18 @@ def _finish(
     salted hash leaves this function.
     """
     response = response.model_copy(update={"request_id": request_id})
+
+    # Metrics always (cheap, in-process); event storage only when wired.
+    from atlas.analytics.metrics import metrics
+
+    registry = metrics()
+    registry.histogram(
+        "atlas_search_latency_ms", "Search request latency in milliseconds."
+    ).observe((time.perf_counter() - started) * 1000.0, method=request.method)
+    registry.counter(
+        "atlas_searches_total", "Search requests by method and cache outcome."
+    ).inc(method=request.method, cache_hit=str(cache_hit).lower())
+
     event_store = services.event_store
     settings = services.settings.analytics
     if event_store is not None and settings.enabled:

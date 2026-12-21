@@ -133,6 +133,15 @@ class RedisQueue:
         self._promote = self._redis.register_script(_PROMOTE_SCRIPT)
         self._reap = self._redis.register_script(_REAP_SCRIPT)
 
+    @property
+    def client(self) -> Any:
+        """The underlying Redis client (metrics, worker heartbeats)."""
+        return self._redis
+
+    @property
+    def prefix(self) -> str:
+        return self._prefix
+
     def _key(self, suffix: str) -> str:
         return f"{self._prefix}:{suffix}"
 

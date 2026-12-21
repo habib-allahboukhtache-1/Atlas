@@ -121,6 +121,27 @@ def test_jobs_listing_filters_and_stats(admin_client: TestClient) -> None:
     assert bad.json()["code"] == "validation_error"
 
 
+def test_metrics_requires_auth_and_exposes_live_series(admin_client: TestClient) -> None:
+    assert admin_client.get("/api/v1/admin/metrics").status_code == 401
+
+    # A real search first, so request/search series exist.
+    assert admin_client.get("/api/v1/search", params={"query": "telescope"}).status_code == 200
+
+    response = admin_client.get("/api/v1/admin/metrics", headers=VIEWER)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    body = response.text
+    # Live gauges read from the real system at scrape time:
+    assert "atlas_index_documents" in body
+    assert "atlas_index_segments" in body
+    assert "atlas_index_manifest_version" in body
+    assert "atlas_process_cpu_seconds" in body
+    # Series from the search that just happened:
+    assert 'atlas_searches_total{cache_hit="false",method="bm25"} 1.0' in body
+    assert "atlas_search_latency_ms_bucket" in body
+    assert "atlas_http_requests_total" in body
+
+
 def test_admin_disabled_without_tokens(disabled_client: TestClient) -> None:
     response = disabled_client.get(
         "/api/v1/admin/index/status", headers={"Authorization": "Bearer anything"}

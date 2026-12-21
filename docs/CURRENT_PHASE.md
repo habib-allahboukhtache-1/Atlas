@@ -60,7 +60,7 @@ visible "includes synthetic traffic" filter/label.
       (hashed queries by default, rotating session token, no IPs),
       retention + purge command, `docs/privacy.md`. Tests: purge,
       privacy rules, flag-gated raw text.
-- [ ] **A2 — metrics + logs**: metric primitives (counter, gauge,
+- [x] **A2 — metrics + logs**: metric primitives (counter, gauge,
       histogram with buckets), Prometheus text exposition,
       middleware (request count/latency by route, search latency
       by method, errors, cache hit rate), queue depth + worker
@@ -138,6 +138,23 @@ Each line: real commit, real test/lint state at that commit.
   422 validation. A real timezone bug surfaced: SQLite returns naive
   datetimes, shifting UTC buckets by the local offset (fixed with
   as_utc on read). ruff + mypy --strict clean (210 files).
+- A2 — metrics + logs (this line ships in the A2 commit):
+  `analytics/metrics.py` - from-scratch Counter/Gauge/Histogram and
+  a MetricRegistry rendering the Prometheus text format (cumulative
+  histogram buckets, escaped labels, thread-safe); `api/
+  observability.py` - middleware (request count/duration by
+  cardinality-bounded route, 5xx counter, per-request random ID in a
+  ContextVar), `JsonFormatter` + `configure_json_logging`, and
+  `render_metrics` reading LIVE state at scrape: queue depth, index
+  docs/segments/version/disk bytes, cache entries + hit rate,
+  process CPU (`process_time`) and Python heap (`tracemalloc`,
+  labeled NOT RSS); worker heartbeat TTL keys (Worker.on_heartbeat
+  hook, Redis `atlas:worker:heartbeat:*`); authenticated
+  `/admin/metrics` (viewer role, honest 503 when disabled).
+  OTel tracing parked per ADR 026 (no hosted backend allowed; stage
+  timings and job statuses carry the same data). 7 hand-computed
+  metrics tests + the endpoint contract test (401, live series,
+  real search counters). ruff + mypy --strict clean (213 files).
 
 ## Exit Gate
 

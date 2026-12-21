@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from atlas.api.admin import router as admin_router
 from atlas.api.errors import register_error_handlers
+from atlas.api.observability import ObservabilityMiddleware
 from atlas.api.routes import router as v1_router
 from atlas.api.schemas import HealthResponse
 from atlas.api.services import Services
@@ -112,6 +113,7 @@ def create_app(
     )
     app.state.services = services
     register_error_handlers(app)
+    app.add_middleware(ObservabilityMiddleware)
 
     @app.get(
         f"/api/{API_VERSION}/health",
