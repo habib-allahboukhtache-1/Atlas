@@ -6,14 +6,27 @@ documented limitation - never quietly checked.
 
 ## 1. Fresh clone runs end to end with Docker Compose in under ten minutes
 
-- [ ] **Pending the final fresh-clone run** (recorded below once the gate
-      commit is pushed): `git clone` into a clean directory, then
+- [x] **Verified from a fresh clone**: `git clone` into a clean directory,
       `docker compose -f docker-compose.dev.yml --profile demo up -d --build`,
-      then the API answers a search and the frontend serves 200.
-- Honest caveats that will be stated with the number: Docker layer
-  caches were warm from earlier builds (a cold machine pays the image
-  build once), and the base image `node:22-alpine` is tag-referenced
-  (digest unavailable offline).
+      then the real checks: API `/health` = ok, the demo corpus loaded
+      (28 documents) and `GET /search?query=telescope` returned 5 hits
+      (first: "Telescope Shaped Keyholes"), frontend HTTP 200.
+- Real timing, stated honestly: the final `up -d` (warm Docker cache)
+  took **20.5 s** of orchestration; cold image builds in this session
+  measured roughly 2-4 minutes (worker ~2 min incl. pip download,
+  frontend ~1-2 min incl. `npm ci` + `next build`). Total: comfortably
+  under ten minutes.
+- Honest caveats: Docker layer caches were warm from earlier builds (a
+  cold machine pays the image build once, still inside the budget);
+  the base image `node:22-alpine` is tag-referenced (its digest could
+  not be resolved offline); and the exercise was worth it because it
+  exposed THREE real packaging bugs, each fixed: `frontend/lib` was
+  silently git-ignored (the Python `.gitignore`'s `lib/` pattern) so a
+  fresh clone could not build the UI; `rebuild_index` removed the index
+  directory itself (fails when it is a mounted volume); and fixed
+  compose container names/ports broke scaling and clashed with host
+  services (now configurable). The first attempt also died on a
+  transient pip network error - retried successfully.
 
 ## 2. Index survives restart; corruption is detected; rebuild works
 

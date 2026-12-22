@@ -147,4 +147,14 @@ Each line: real commit, real test/lint state at that commit.
 
 ### Fresh-clone timing
 
-<!-- FRESH_CLONE_RESULT -->
+Verified from a fresh clone: `docker compose -f docker-compose.dev.yml
+--profile demo up -d --build` -> API health ok, demo corpus loaded
+(28 documents), `GET /search?query=telescope` -> 5 hits, frontend 200.
+Final `up -d` on a warm Docker cache: **20.5 s**; cold image builds
+measured ~2-4 min this session. Well under the ten-minute budget.
+The exercise exposed three REAL packaging bugs (all fixed):
+`frontend/lib` was git-ignored by the Python `.gitignore`'s `lib/`
+pattern (a fresh clone could not build the UI), `rebuild_index`
+removed the index directory itself (fails on a mounted volume), and
+compose container names/ports clashed with host services and blocked
+`--scale worker`. Full notes in RELEASE_CHECKLIST.md.
