@@ -2,6 +2,12 @@
 # and the Phase 8 job infrastructure (Redis + workers, ADR 022).
 # Usage: docker compose -f docker-compose.dev.yml up -d
 # Scale workers: docker compose -f docker-compose.dev.yml up -d --scale worker=3
+#
+# Phase 11 addendum - the LITE profile (one container, no external
+# services): SQLite store, in-memory vectors, in-memory job queue.
+# Start ONLY it (naming the service keeps the full stack out):
+#   docker compose -f docker-compose.dev.yml --profile lite up -d --build lite
+# Then: http://localhost:8000/api/v1/health  (frontend: make dev-frontend)
 services:
   redis:
     image: redis:7-alpine
@@ -43,6 +49,8 @@ services:
     environment:
       ATLAS_STORAGE__DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
       ATLAS_QUEUE__REDIS_URL: redis://redis:6379/0
+      # Admin writes enqueue onto the same Redis the worker claims from.
+      ATLAS_QUEUE__BACKEND: redis
       ATLAS_SEMANTIC__VECTOR__BACKEND: qdrant
       ATLAS_SEMANTIC__VECTOR__QDRANT_URL: http://qdrant:6333
       ATLAS_API__CORS_ORIGINS: '["http://localhost:3000"]'
@@ -93,6 +101,43 @@ services:
         alembic upgrade head &&
         atlas ingest benchmarks/fixture/corpus.jsonl &&
         atlas rebuild-index && echo "demo corpus loaded"
+
+  # Phase 11 addendum: the "lite" profile - ONE container and no
+  # external services. SQLite document store, in-memory vectors,
+  # in-memory job queue: the exact stack the test suite runs, packaged.
+  # Own data/index dirs (data/lite, indexes/lite) so it never mixes
+  # with the Postgres-backed full stack. No worker: jobs enqueue and
+  # run nowhere, which is the documented lite trade-off (full search,
+  # fewer background features).
+  lite:
+    profiles: ["lite"]
+    build: .
+    environment:
+      ATLAS_STORAGE__DATABASE_URL: sqlite:////app/data/atlas-lite.db
+      ATLAS_STORAGE__DATA_DIR: /app/data
+      ATLAS_STORAGE__INDEX_DIR: /app/indexes
+      ATLAS_SEMANTIC__VECTOR__BACKEND: memory
+      ATLAS_QUEUE__BACKEND: memory
+      ATLAS_API__CORS_ORIGINS: '["http://localhost:3000"]'
+      ATLAS_API__ADMIN_TOKEN: ${ATLAS_API__ADMIN_TOKEN:-}
+      ATLAS_API__ADMIN_READ_TOKEN: ${ATLAS_API__ADMIN_READ_TOKEN:-}
+    volumes:
+      - ./data/lite:/app/data
+      - ./indexes/lite:/app/indexes
+    ports:
+      - "${ATLAS_API_PORT:-8000}:8000"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        alembic upgrade head &&
+        atlas ingest benchmarks/fixture/corpus.jsonl &&
+        atlas rebuild-index &&
+        atlas serve --host 0.0.0.0 --port 8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   qdrant:
     image: qdrant/qdrant:v1.12.4
