@@ -133,6 +133,9 @@ class VectorConfig(BaseModel):
     qdrant_url: str | None = Field(
         default=None, description="Qdrant server URL (Docker Compose service); beats path."
     )
+    qdrant_api_key: str | None = Field(
+        default=None, description="API key for Qdrant Cloud (secret: env only)."
+    )
     collection_prefix: str = Field(default="atlas-chunks")
 
 
@@ -231,9 +234,41 @@ class CrawlerSettings(BaseModel):
     tombstone_after_failures: int = Field(default=3, ge=1)
 
 
+class DemoSettings(BaseModel):
+    """Public-demo restrictions (Phase 11 addendum, ADR 029)."""
+
+    mode: bool = Field(
+        default=False,
+        description="Public demo: admin WRITES are refused (search stays fully public).",
+    )
+    admin_readonly: bool = Field(
+        default=False, description="Expose a read-only control-room role on synthetic data."
+    )
+    admin_token: str | None = Field(
+        default=None, description="The separate read-only demo token (secret: env only)."
+    )
+    wake_message_after_seconds: float = Field(
+        default=8.0, gt=0, description="Frontend shows the waking-up hint after this long."
+    )
+
+
+class ResilienceSettings(BaseModel):
+    """Cold-start retry behavior (scale-to-zero free tiers, addendum)."""
+
+    connect_attempts: int = Field(default=5, ge=1, description="Dependency connect attempts.")
+    connect_backoff_seconds: float = Field(default=0.5, gt=0)
+    connect_timeout_seconds: float = Field(default=10.0, gt=0)
+
+
 class QueueSettings(BaseModel):
     """Background job queue and worker settings (Phase 8, ADR 022)."""
 
+    backend: str = Field(
+        default="none",
+        description="Queue the API enqueues onto: 'none' (job routes answer 503), "
+        "'memory' (lite profile: one process, no external services) or "
+        "'redis' (workers share the queue).",
+    )
     redis_url: str = Field(
         default="redis://127.0.0.1:6379/0", description="Redis URL for the job queue."
     )
@@ -283,6 +318,45 @@ class AtlasSettings(BaseSettings):
     queue: QueueSettings = Field(default_factory=QueueSettings)
     crawl: CrawlerSettings = Field(default_factory=CrawlerSettings)
     analytics: AnalyticsSettings = Field(default_factory=AnalyticsSettings)
+    demo: DemoSettings = Field(default_factory=DemoSettings)
+    resilience: ResilienceSettings = Field(default_factory=ResilienceSettings)
+
+    def startup_problems(self) -> list[str]:
+        """Every invalid combination, as one clear list (empty = valid).
+
+        Checked by `create_app` at startup so a misconfigured deployment
+        fails loudly with the reason, not with a random later error.
+        """
+        problems: list[str] = []
+        database = self.storage.database_url
+        if not database.startswith(("postgresql://", "postgresql+", "sqlite://")):
+            problems.append(
+                f"storage.database_url must be postgresql... or sqlite:// (got {database.split(':')[0]}://)"
+            )
+        redis = self.queue.redis_url
+        if not redis.startswith(("redis://", "rediss://")):
+            problems.append("queue.redis_url must start with redis:// or rediss://")
+        if self.queue.backend not in ("none", "memory", "redis"):
+            problems.append("queue.backend must be 'none', 'memory' or 'redis'")
+        if self.semantic.vector.backend not in ("memory", "qdrant"):
+            problems.append("semantic.vector.backend must be 'memory' or 'qdrant'")
+        if (
+            self.semantic.vector.backend == "qdrant"
+            and self.semantic.vector.qdrant_url is None
+            and self.semantic.vector.qdrant_path is None
+        ):
+            problems.append("semantic.vector.backend='qdrant' needs qdrant_url or qdrant_path")
+        if not self.semantic.embedding.model_name.strip():
+            problems.append("semantic.embedding.model_name must not be empty")
+        if self.api.admin_token and self.api.admin_token == self.api.admin_read_token:
+            problems.append(
+                "api.admin_token and api.admin_read_token must differ (roles would collapse)"
+            )
+        if self.demo.admin_readonly and not self.demo.admin_token:
+            problems.append(
+                "demo.admin_readonly=true needs demo.admin_token (the separate demo token)"
+            )
+        return problems
 
     def to_run_config(self) -> dict[str, Any]:
         """Deterministic dict for embedding into evaluation reports."""
@@ -310,4 +384,6 @@ def isolated_settings() -> AtlasSettings:
         queue=QueueSettings(),
         crawl=CrawlerSettings(),
         analytics=AnalyticsSettings(),
+        demo=DemoSettings(),
+        resilience=ResilienceSettings(),
     )

@@ -75,3 +75,66 @@ def test_settings_fixture_is_isolated(settings: AtlasSettings) -> None:
     assert settings.bm25.k1 == 1.5
     assert settings.bm25.b == 0.75
     assert settings.evaluation.k == 10
+
+
+# -- startup_problems (Phase 11 addendum): fail loudly, list everything ----
+
+
+def test_startup_problems_empty_for_defaults() -> None:
+    """The shipped defaults are a valid deployment-by-skeleton."""
+    assert AtlasSettings.model_validate({}).startup_problems() == []
+
+
+def test_startup_problems_reports_every_bad_field_at_once() -> None:
+    """All invalid combinations come back in one list, not one per boot."""
+    bad = AtlasSettings.model_validate(
+        {
+            "storage": {"database_url": "mysql://u@h/db"},
+            "queue": {"redis_url": "amqp://host"},
+        }
+    )
+    problems = bad.startup_problems()
+    assert any("storage.database_url" in p for p in problems)
+    assert any("queue.redis_url" in p for p in problems)
+
+
+def test_startup_problems_unknown_vector_backend() -> None:
+    bad = AtlasSettings.model_validate({"semantic": {"vector": {"backend": "pinecone"}}})
+    assert any("backend" in p for p in bad.startup_problems())
+
+
+def test_startup_problems_qdrant_without_url_or_path() -> None:
+    bad = AtlasSettings.model_validate({"semantic": {"vector": {"backend": "qdrant"}}})
+    assert any("qdrant_url" in p for p in bad.startup_problems())
+
+
+def test_startup_problems_unknown_queue_backend() -> None:
+    bad = AtlasSettings.model_validate({"queue": {"backend": "kafka"}})
+    assert any("queue.backend" in p for p in bad.startup_problems())
+
+
+def test_startup_problems_empty_embedding_model() -> None:
+    bad = AtlasSettings.model_validate({"semantic": {"embedding": {"model_name": " "}}})
+    assert any("embedding.model_name" in p for p in bad.startup_problems())
+
+
+def test_startup_problems_identical_admin_tokens() -> None:
+    """admin_token == admin_read_token would collapse the two roles."""
+    bad = AtlasSettings.model_validate({"api": {"admin_token": "same", "admin_read_token": "same"}})
+    assert any("must differ" in p for p in bad.startup_problems())
+
+
+def test_startup_problems_demo_readonly_needs_demo_token() -> None:
+    bad = AtlasSettings.model_validate({"demo": {"admin_readonly": True}})
+    assert any("demo.admin_token" in p for p in bad.startup_problems())
+
+
+def test_create_app_refuses_invalid_settings() -> None:
+    """A misconfigured deployment fails at startup with the reason."""
+    from atlas.api.app import create_app
+    from atlas.config import isolated_settings
+
+    bad = isolated_settings()
+    bad.queue.redis_url = "not-a-redis-url"
+    with pytest.raises(ValueError, match=r"queue\.redis_url"):
+        create_app(settings=bad)

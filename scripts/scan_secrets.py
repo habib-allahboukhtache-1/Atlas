@@ -77,7 +77,12 @@ def scan_diff_stream(stream: str, max_findings: int = 50) -> list[Finding]:
                     if candidate in ALLOWLIST:
                         continue
                     findings.append(
-                        Finding(commit=commit, location=file_name, kind=kind, masked=_mask(match.group(0)))
+                        Finding(
+                            commit=commit,
+                            location=file_name,
+                            kind=kind,
+                            masked=_mask(match.group(0)),
+                        )
                     )
                     if len(findings) >= max_findings:
                         return findings

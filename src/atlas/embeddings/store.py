@@ -252,6 +252,7 @@ class QdrantVectorStore:
         *,
         path: str | None = None,
         url: str | None = None,
+        api_key: str | None = None,
         collection_prefix: str = "atlas-chunks",
     ) -> None:
         try:
@@ -266,7 +267,7 @@ class QdrantVectorStore:
         # params; only a server connection gets explicit exact=True (ADR 020).
         self._server_mode = url is not None
         if url is not None:
-            self._client = QdrantClient(url=url)
+            self._client = QdrantClient(url=url, api_key=api_key)
         elif path is not None:
             self._client = QdrantClient(path=path)
         else:

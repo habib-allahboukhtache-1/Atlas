@@ -65,9 +65,15 @@ def _services(request: Request) -> Services:
 
 
 def _require(request: Request, authorization: str | None, needed: str) -> str:
-    """Validate the bearer token and return the caller's role."""
-    api = _services(request).settings.api
-    if api.admin_token is None and api.admin_read_token is None:
+    """Validate the bearer token and return the caller's role.
+
+    In public DEMO mode (ADR 029) operator actions are refused outright,
+    and an optional separate demo token grants a read-only role.
+    """
+    settings = _services(request).settings
+    api = settings.api
+    demo = settings.demo
+    if api.admin_token is None and api.admin_read_token is None and demo.admin_token is None:
         raise ApiError(503, CODE_ADMIN_DISABLED, "admin API disabled: no tokens configured")
     token = ""
     if authorization and authorization.lower().startswith("bearer "):
@@ -75,10 +81,19 @@ def _require(request: Request, authorization: str | None, needed: str) -> str:
     role: str | None = None
     if token and token == api.admin_token:
         role = _OPERATOR
-    elif token and token == api.admin_read_token:
+    elif token and (
+        token == api.admin_read_token
+        or (demo.admin_token is not None and token == demo.admin_token)
+    ):
         role = _VIEWER
     if role is None:
         raise ApiError(401, CODE_UNAUTHORIZED, "missing or invalid admin token")
+    if demo.mode and needed == _OPERATOR:
+        raise ApiError(
+            403,
+            "demo_read_only",
+            "the public demo is read-only: crawl, ingest and index changes are disabled",
+        )
     if _RANK[role] < _RANK[needed]:
         raise ApiError(403, CODE_FORBIDDEN, f"role {role!r} cannot perform this action")
     return role
@@ -318,7 +333,9 @@ def admin_crawl_resume(
     return {"paused": False}
 
 
-_SECRET_FIELDS = frozenset({"admin_token", "admin_read_token", "hash_salt", "database_url"})
+_SECRET_FIELDS = frozenset(
+    {"admin_token", "admin_read_token", "hash_salt", "database_url", "qdrant_api_key"}
+)
 
 
 @router.get("/config")

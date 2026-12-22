@@ -19,6 +19,9 @@ interactive docs live at `/docs` on a running API (ADR 014).
   `/admin` route; the operator token (`ATLAS_API__ADMIN_TOKEN`)
   may write, the viewer token (`ATLAS_API__ADMIN_READ_TOKEN`) may
   only read. No tokens configured -> the admin surface answers 503.
+  In public demo mode (`ATLAS_DEMO__MODE=true`, ADR 029) writes answer
+  403 `demo_read_only` even with the operator token, and the separate
+  `ATLAS_DEMO__ADMIN_TOKEN` grants read-only access.
 - **Synthetic traffic**: send `X-Atlas-Synthetic: true` on searches
   (and `synthetic: true` on clicks) to mark load-script events; the
   dashboards label and can filter them.
@@ -28,6 +31,7 @@ interactive docs live at `/docs` on a running API (ADR 014).
 | route | what it does |
 |---|---|
 | `GET /health` | liveness (`{"status": "ok"}`) |
+| `GET /ready` | readiness: per-dependency state (database with cold-start retry, index, queue, vectors); 503 only when a required one is down |
 | `GET /index/stats` | real index numbers: docs, segments, manifest version, per-field aggregates |
 | `GET /search` | query the index: `query`, `method` (boolean/tfidf/bm25/bm25f/semantic/hybrid/hybrid_rerank), `page`, `page_size`, `explain`, filters (`domain`, `date_from`, `date_to`, `content_kind`, `language`) |
 | `POST /search` | the same as a JSON body |

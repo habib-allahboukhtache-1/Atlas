@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/v1/health"),
+    ("GET", "/api/v1/ready"),
     ("GET", "/api/v1/index/stats"),
     ("GET", "/api/v1/search"),
     ("POST", "/api/v1/search"),

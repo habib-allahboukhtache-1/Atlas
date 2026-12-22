@@ -11,6 +11,7 @@ from datetime import date  # noqa: TC003 - FastAPI resolves annotations at runti
 from typing import TYPE_CHECKING, Literal
 
 from fastapi import APIRouter, Header, Query, Request, Response
+from fastapi.responses import JSONResponse
 
 from atlas.api.documents import find_similar, get_document
 from atlas.api.schemas import (
@@ -32,6 +33,76 @@ if TYPE_CHECKING:
 __all__ = ["router"]
 
 router = APIRouter()
+
+
+@router.get(
+    "/ready",
+    tags=["meta"],
+    summary="Readiness: real dependency state (DB, index, queue, vectors)",
+)
+def ready(request: Request) -> JSONResponse:
+    """Readiness for orchestrators and cold-start warmers (addendum).
+
+    200 when the document store and index are usable; 503 with the
+    per-dependency detail otherwise. Neon/postgres scale-to-zero wakes
+    up on the first connection, so the DB check retries with backoff.
+    Optional dependencies (Redis queue, Qdrant) are reported but do not
+    fail readiness when not configured.
+    """
+    services: Services = request.app.state.services
+    resilience = services.settings.resilience
+    dependencies: dict[str, dict[str, object]] = {}
+
+    db_ok, db_error = services.store.ping(
+        attempts=resilience.connect_attempts,
+        backoff_seconds=resilience.connect_backoff_seconds,
+    )
+    dependencies["database"] = {"ok": db_ok, "error": db_error}
+
+    services.index.reload_if_stale()
+    dependencies["index"] = {
+        "ok": (services.index.root / "manifest.json").exists(),
+        "documents": services.index.num_docs,
+        "manifest_version": services.index.manifest_version,
+    }
+
+    queue = services.queue
+    if queue is None:
+        dependencies["queue"] = {"ok": True, "state": "not_configured"}
+    else:
+        from atlas.jobs.redis_queue import RedisQueue
+
+        if isinstance(queue, RedisQueue):
+            try:
+                queue.client.ping()
+                dependencies["queue"] = {"ok": True, "state": "ready"}
+            except Exception as error:
+                dependencies["queue"] = {"ok": False, "error": str(error)}
+        else:
+            dependencies["queue"] = {"ok": True, "state": type(queue).__name__}
+
+    vector = services.settings.semantic.vector
+    if vector.backend == "qdrant" and vector.qdrant_url:
+        from qdrant_client import QdrantClient
+
+        try:
+            probe = QdrantClient(url=vector.qdrant_url, api_key=vector.qdrant_api_key, timeout=5)
+            probe.get_collections()
+            probe.close()
+            dependencies["vectors"] = {"ok": True, "state": "ready"}
+        except Exception as error:
+            dependencies["vectors"] = {"ok": False, "error": str(error)}
+    else:
+        dependencies["vectors"] = {"ok": True, "state": "not_configured"}
+
+    required_ok = bool(dependencies["database"]["ok"]) and bool(dependencies["index"]["ok"])
+    return JSONResponse(
+        status_code=200 if required_ok else 503,
+        content={
+            "status": "ready" if required_ok else "not_ready",
+            "dependencies": dependencies,
+        },
+    )
 
 
 @router.get(

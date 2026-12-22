@@ -246,3 +246,148 @@ def test_crawl_without_queue_is_honest_503(stack: FixtureStack) -> None:
     )
     assert response.status_code == 503
     assert response.json()["code"] == "queue_unavailable"
+
+
+# -- queue backend: none | memory | redis (Phase 11 addendum) ---------------
+
+
+def test_queue_backend_defaults_to_none(client: TestClient) -> None:
+    """Without configuration the job surface stays an honest 503."""
+    assert client.app.state.services.queue is None  # type: ignore[attr-defined]
+
+
+def test_queue_backend_memory_wires_an_in_process_queue(stack: FixtureStack) -> None:
+    """The lite profile: one process, no external services."""
+    from atlas.jobs.memory import InMemoryQueue
+
+    settings = isolated_settings()
+    settings.queue.backend = "memory"
+    client = TestClient(
+        create_app(
+            settings=settings,
+            store=stack.store,
+            index=stack.index,
+            content=stack.content,
+            engine=stack.engine,
+        )
+    )
+    assert isinstance(client.app.state.services.queue, InMemoryQueue)  # type: ignore[attr-defined]
+    # The admin write path really enqueues now.
+    settings.api.admin_token = "operator-secret"
+    response = client.post(
+        "/api/v1/admin/crawl",
+        json={"seed_urls": ["http://127.0.0.1/"]},
+        headers=OPERATOR,
+    )
+    assert response.status_code == 202
+
+
+def test_queue_backend_redis_wires_the_shared_queue(stack: FixtureStack) -> None:
+    """Production: the API enqueues where the workers claim."""
+    from atlas.jobs.redis_queue import RedisQueue
+
+    settings = isolated_settings()
+    settings.queue.backend = "redis"
+    client = TestClient(
+        create_app(
+            settings=settings,
+            store=stack.store,
+            index=stack.index,
+            content=stack.content,
+            engine=stack.engine,
+        )
+    )
+    queue = client.app.state.services.queue  # type: ignore[attr-defined]
+    assert isinstance(queue, RedisQueue)
+    queue.close()  # no server needed: the client connects lazily
+
+
+# -- public DEMO mode (Phase 11 addendum, ADR 029) --------------------------
+# The public demo keeps search fully open but refuses operator
+# actions even for the holder of the real operator token.
+
+DEMO_VIEWER = {"Authorization": "Bearer demo-secret"}
+
+
+@pytest.fixture()
+def demo_client(stack: FixtureStack) -> Iterator[TestClient]:
+    settings = isolated_settings()
+    settings.api.admin_token = "operator-secret"
+    settings.api.admin_read_token = "viewer-secret"
+    settings.demo.mode = True
+    settings.demo.admin_readonly = True
+    settings.demo.admin_token = "demo-secret"
+    app = create_app(
+        settings=settings,
+        store=stack.store,
+        index=stack.index,
+        content=stack.content,
+        engine=stack.engine,
+        queue=InMemoryQueue(),
+    )
+    yield TestClient(app)
+
+
+def test_demo_mode_refuses_operator_writes(demo_client: TestClient) -> None:
+    """Even the real operator token cannot write while demo mode is on."""
+    crawl = demo_client.post(
+        "/api/v1/admin/crawl",
+        json={"seed_urls": ["http://127.0.0.1/"]},
+        headers=OPERATOR,
+    )
+    assert crawl.status_code == 403
+    assert crawl.json()["code"] == "demo_read_only"
+
+    merge = demo_client.post("/api/v1/admin/index/merge", headers=OPERATOR)
+    assert merge.status_code == 403
+    assert merge.json()["code"] == "demo_read_only"
+
+
+def test_demo_mode_keeps_reads_and_public_search(demo_client: TestClient) -> None:
+    # Public search is untouched by demo mode.
+    search = demo_client.get("/api/v1/search", params={"query": "telescope"})
+    assert search.status_code == 200
+    assert search.json()["total"] > 0
+
+    # Reads stay open for both the operator and the demo viewer token.
+    assert demo_client.get("/api/v1/admin/index/status", headers=OPERATOR).status_code == 200
+    status = demo_client.get("/api/v1/admin/index/status", headers=DEMO_VIEWER)
+    assert status.status_code == 200
+    assert status.json()["num_docs"] > 0
+
+
+def test_demo_mode_still_requires_a_token(demo_client: TestClient) -> None:
+    """Demo mode relaxes writes only; auth on the admin surface stays."""
+    assert demo_client.get("/api/v1/admin/index/status").status_code == 401
+    assert (
+        demo_client.get(
+            "/api/v1/admin/index/status", headers={"Authorization": "Bearer nope"}
+        ).status_code
+        == 401
+    )
+
+
+def test_demo_token_alone_opens_read_only_admin(stack: FixtureStack) -> None:
+    """A deployment may ship ONLY the demo token: reads yes, writes 403."""
+    settings = isolated_settings()
+    settings.demo.mode = True
+    settings.demo.admin_readonly = True
+    settings.demo.admin_token = "demo-secret"
+    client = TestClient(
+        create_app(
+            settings=settings,
+            store=stack.store,
+            index=stack.index,
+            content=stack.content,
+            engine=stack.engine,
+            queue=InMemoryQueue(),
+        )
+    )
+    assert client.get("/api/v1/admin/index/status").status_code == 401
+    assert client.get("/api/v1/admin/index/status", headers=DEMO_VIEWER).status_code == 200
+    write = client.post(
+        "/api/v1/admin/crawl",
+        json={"seed_urls": ["http://127.0.0.1/"]},
+        headers=DEMO_VIEWER,
+    )
+    assert write.status_code == 403

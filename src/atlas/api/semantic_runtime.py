@@ -59,6 +59,7 @@ def make_vector_store(config: VectorConfig) -> VectorStore:
         return QdrantVectorStore(
             path=str(config.qdrant_path) if config.qdrant_path is not None else None,
             url=config.qdrant_url,
+            api_key=config.qdrant_api_key,
             collection_prefix=config.collection_prefix,
         )
     raise ValueError(f"unknown vector backend {config.backend!r}; expected 'memory' or 'qdrant'")

@@ -43,6 +43,26 @@ __all__ = ["API_VERSION", "create_app"]
 API_VERSION = "v1"
 
 
+def _queue_from_settings(settings: AtlasSettings) -> Queue | None:
+    """The configured API queue, or None when the job surface is closed.
+
+    Imports stay local: Redis is an optional dependency and the lite
+    profile must run without it installed.
+    """
+    if settings.queue.backend == "memory":
+        from atlas.jobs.memory import InMemoryQueue
+
+        return InMemoryQueue()
+    if settings.queue.backend == "redis":
+        import redis
+
+        from atlas.jobs.redis_queue import RedisQueue
+
+        client = redis.Redis.from_url(settings.queue.redis_url)
+        return RedisQueue(client, prefix=settings.queue.prefix)
+    return None
+
+
 def create_app(
     *,
     settings: AtlasSettings | None = None,
@@ -66,6 +86,16 @@ def create_app(
     is built lazily on the first semantic request).
     """
     resolved = load_settings() if settings is None else settings
+    problems = resolved.startup_problems()
+    if problems:
+        raise ValueError("invalid ATLAS configuration:\n  - " + "\n  - ".join(problems))
+    # The API enqueues admin jobs onto a queue chosen by configuration
+    # (`queue.backend`): 'memory' for the lite profile (one process, no
+    # external services), 'redis' when workers share it, 'none' leaves
+    # the job routes an honest 503. An injected queue always wins.
+    owns_queue = queue is None and resolved.queue.backend in ("memory", "redis")
+    if queue is None:
+        queue = _queue_from_settings(resolved)
     # An engine is only built when the store was not injected: tests pass
     # their own SQLite engine and never touch the configured database.
     needs_storage = store is None or index is None
@@ -94,6 +124,8 @@ def create_app(
     @asynccontextmanager
     async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
+        if owns_queue and queue is not None:
+            queue.close()
         services.dispose()
 
     app = FastAPI(

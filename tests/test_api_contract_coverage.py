@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 # endpoint (method, path) -> module holding its contract tests
 ENDPOINT_TESTS: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/health"): "tests/test_api_skeleton.py",
+    ("GET", "/api/v1/ready"): "tests/test_api_ready.py",
     ("GET", "/api/v1/index/stats"): "tests/test_api_skeleton.py",
     ("GET", "/api/v1/search"): "tests/test_api_search.py",
     ("POST", "/api/v1/search"): "tests/test_api_search.py",

@@ -2643,6 +2643,26 @@
         ]
       }
     },
+    "/api/v1/ready": {
+      "get": {
+        "description": "Readiness for orchestrators and cold-start warmers (addendum).\n\n200 when the document store and index are usable; 503 with the\nper-dependency detail otherwise. Neon/postgres scale-to-zero wakes\nup on the first connection, so the DB check retries with backoff.\nOptional dependencies (Redis queue, Qdrant) are reported but do not\nfail readiness when not configured.",
+        "operationId": "ready_api_v1_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness: real dependency state (DB, index, queue, vectors)",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
     "/api/v1/search": {
       "get": {
         "operationId": "search_get_api_v1_search_get",

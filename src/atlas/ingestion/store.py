@@ -175,6 +175,27 @@ class SqlDocumentStore:
             assert value is not None
             return int(value)
 
+    def ping(self, *, attempts: int = 1, backoff_seconds: float = 0.5) -> tuple[bool, str | None]:
+        """Check the database is reachable, retrying for cold starts.
+
+        Free managed Postgres (Neon) scales to zero: the first connection
+        of a wake-up may fail or stall, so readiness retries with
+        backoff. Returns (ok, last_error).
+        """
+        import time
+
+        last_error: str | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                with self._engine.connect() as conn:
+                    conn.execute(sa.select(1))
+                return True, None
+            except sa.exc.SQLAlchemyError as error:
+                last_error = f"{type(error).__name__}: {error}"
+                if attempt < attempts:
+                    time.sleep(backoff_seconds * attempt)
+        return False, last_error
+
     def all_documents(self) -> list[Document]:
         with self._engine.connect() as conn:
             stmt = sa.select(documents).order_by(documents.c.id)

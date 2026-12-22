@@ -19,6 +19,7 @@ from atlas.ingestion.store import SqlDocumentStore, UpsertResult
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
 
 @pytest.fixture
@@ -127,3 +128,48 @@ def _raw_row(store: SqlDocumentStore, doc_id: uuid.UUID) -> tuple[object, ...]:
         row = conn.execute(sa.select(documents).where(documents.c.id == doc_id)).first()
     assert row is not None
     return tuple(row)
+
+
+# -- ping: cold-start retry behavior (Phase 11 addendum) --------------------
+
+
+def test_ping_ok_on_a_live_database(store: SqlDocumentStore) -> None:
+    assert store.ping() == (True, None)
+
+
+def test_ping_retries_through_a_cold_start(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A scale-to-zero database fails the first connects; ping recovers."""
+    engine = sa.create_engine(f"sqlite:///{(tmp_path / 'wake.db').as_posix()}")
+    real_connect = sa.Engine.connect
+    attempts = {"count": 0}
+
+    def cold_connect(engine_self: sa.Engine, *args: object, **kwargs: object) -> sa.Connection:
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            # What a waking Neon looks like to SQLAlchemy: refused, then fine.
+            raise sa.exc.OperationalError("SELECT 1", {}, Exception("the database is waking"))
+        return real_connect(engine_self)
+
+    monkeypatch.setattr(sa.Engine, "connect", cold_connect)
+    woke = SqlDocumentStore(engine)
+    ok, error = woke.ping(attempts=5, backoff_seconds=0.01)
+    assert ok is True
+    assert error is None
+    assert attempts["count"] == 3
+    engine.dispose()
+
+
+def test_ping_reports_the_last_error_after_all_attempts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def dead_connect(engine_self: sa.Engine, *args: object, **kwargs: object) -> sa.Connection:
+        raise sa.exc.OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    monkeypatch.setattr(sa.Engine, "connect", dead_connect)
+    engine = sa.create_engine("sqlite://")
+    store = SqlDocumentStore(engine)
+    ok, error = store.ping(attempts=3, backoff_seconds=0.001)
+    assert ok is False
+    assert error is not None
+    assert "OperationalError" in error
+    engine.dispose()
