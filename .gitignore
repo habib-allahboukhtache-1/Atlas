@@ -51,3 +51,6 @@ storage/
 # Evaluation: committed reports stay, raw run files do not (large,
 # recomputable from report.json + the benchmark files).
 docs/benchmarks/**/runs.jsonl
+
+# runtime artifacts (lab evaluation reports, analytics state)
+reports/
