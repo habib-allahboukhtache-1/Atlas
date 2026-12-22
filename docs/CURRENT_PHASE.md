@@ -212,3 +212,19 @@ behavior, a smoke test and a documented command budget. Same rules
 - Provider terms re-checked 2026-12-22: HF Docker Spaces may now need a
   paid plan (flag in the research doc + checklist); everything else as
   recorded.
+
+### Addendum round 2 — 100% free, no card, no PC (2026-12-22)
+
+- [x] **A9 - remote inference backend (ADR 030)**: `Embedder`/`Reranker`
+      Cloudflare Workers AI adapters (stdlib HTTP, zero new deps) selected
+      by `semantic.embedding.backend` / `semantic.rerank.backend`;
+      startup validation + admin-config redaction for the token. Tests:
+      `tests/test_embeddings_cloudflare.py` (stubbed HTTP, token-leak
+      guard, dimension/order checks), config + redaction tests.
+- [x] **A10 - $0/no-card stack re-verified and docs updated**:
+      Railway Free (permanent $0, no card, 512 MB) is primary, Render
+      Free the fallback; HF/Koyeb/Fly/HF-Inference/Northflank/Modal
+      ruled out with sources. Slim API measured ~97 MB working set
+      (vs ~675 MB with local models); live Cloudflare call with a fake
+      account returned an honest 503 with no token leakage.
+      `docs/portfolio/deploy-checklist.md` rewritten for this stack.
