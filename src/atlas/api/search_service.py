@@ -148,6 +148,12 @@ def run_search(
     api = services.settings.api
     _enforce_limits(request, api.max_query_length, api.max_page_size, api.max_result_window)
 
+    # The visibility rule (ADR 024): background workers commit to the
+    # same index directory from other processes; a long-lived API
+    # process must pick up new manifest versions per request (a cheap
+    # manifest read; a full reload only when something changed).
+    services.index.reload_if_stale()
+
     started = time.perf_counter()
     request_id = _new_request_id()
     analyzer = query_analyzer()

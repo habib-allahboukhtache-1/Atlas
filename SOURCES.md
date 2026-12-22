@@ -65,6 +65,18 @@ the download scripts verify checksums before extracting.
   SciFact dataset. Ids are stable across machines by construction
   (uuid5 of the canonical source).
 
+## Models (open source, downloaded at runtime, never committed)
+
+- **sentence-transformers/all-MiniLM-L6-v2** - the default embedder
+  (ADR 019). License **Apache-2.0** (verified 2026-12-22 from the model
+  card via the Hugging Face API). Revision at verification:
+  `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`.
+- **cross-encoder/ms-marco-MiniLM-L-6-v2** - the default reranker
+  (ADR 019). License **Apache-2.0** (same source, same date). Revision:
+  `233902d25c440f23af6f7d6e94d2946bac0bee0a`.
+- Model files are cached by Hugging Face under the user's home - they
+  are never committed; tests never download them (ADR 019).
+
 ## Personal gold set (planned, Phase 6+)
 
 - 30–50 queries over ATLAS's own demo corpus, labeled by Habib. Not yet

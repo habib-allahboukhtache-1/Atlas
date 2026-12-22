@@ -2,6 +2,49 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] - Phase 10: Hardening, Performance and Packaging (v1.0)
+
+### Added
+- Benchmark harness (`make bench`, `scripts/benchmark.py`): repeatable,
+  machine-stamped measurements of indexing throughput, per-method query
+  latency percentiles, embedding throughput, memory and index size at
+  several corpus sizes; deterministic synthetic corpus generator
+  (`atlas.evaluation.synthetic`) for sizes real data cannot reach.
+- Profiling tool (`scripts/profile_hotspots.py`) and the optimization
+  pass it drove (see Fixed).
+- Index maintenance (`atlas.indexing.maintenance`): `atlas index verify`
+  (checksums + statistics consistency, non-zero exit on problems),
+  `atlas backup` / `atlas restore` (index + content + metadata rows,
+  restore ends verified).
+- Security hardening: configurable sliding-window rate limiting
+  (ADR 028), secure headers, a route-enumeration auth test, full-history
+  secret scanner (`scripts/scan_secrets.py`), dependency audits in CI
+  with a documented waiver policy, `docs/security.md` threat model.
+- `atlas serve` CLI and the full Docker Compose stack (API, frontend,
+  worker, PostgreSQL, Redis, Qdrant) with a demo profile that loads the
+  bundled sample corpus; frontend Dockerfile (non-root).
+- CI: Redis service (job-queue integration tests now run), frontend
+  typecheck/build/audit job, nightly benchmark workflow, tag-triggered
+  release workflow attaching benchmark reports.
+- Documentation for v1.0: README rewrite, `docs/architecture.md`,
+  `docs/api.md` + `docs/openapi.json`, `docs/operations.md`,
+  `docs/deployment.md` (measured memory budget), `docs/roadmap.md`
+  (parking-lot triage), `docs/RELEASE_CHECKLIST.md` (PLAN 4.10 audit),
+  CONTRIBUTING.md, LICENSE (MIT).
+
+### Fixed
+- Postings-cursor `skip_to` re-decoded already-decoded entries on every
+  call (79% of query time): forward seeks now continue monotonically.
+  Query evaluation 2.6x faster, BM25 P50 at 10k docs 147.6 -> 48.2 ms.
+- Content store created existing directories per write: ingest
+  throughput +12%/+24%.
+- Windows: a concurrent reader could make an index commit fail with a
+  sharing violation (`os.replace`); manifest replace and segment reaping
+  now retry transiently.
+- Compose `container_name` entries prevented `--scale worker`.
+- CORS refused the Authorization header (Phase 9 gate, found by the
+  control-room e2e).
+
 ## [Unreleased] - Phase 9: Analytics, Observability and the Control Room
 
 ### Added

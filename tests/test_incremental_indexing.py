@@ -176,6 +176,42 @@ def test_concurrent_searches_see_consistent_snapshots(deployed: FixtureStack) ->
     assert not illegals, "a search saw a half-applied batch"
 
 
+def test_api_search_picks_up_external_commits(deployed: FixtureStack, tmp_path: Path) -> None:
+    """The visibility rule end to end: a worker's commit becomes visible.
+
+    The API process holds a long-lived Index; a separate writer (the
+    worker) commits from the same directory. The next search must
+    reload the manifest and see the change (ADR 024).
+    """
+    from fastapi.testclient import TestClient
+
+    from atlas.api import create_app
+    from atlas.config import isolated_settings
+
+    assert deployed.store is not None and deployed.content is not None
+    app = create_app(
+        settings=isolated_settings(),
+        store=deployed.store,
+        index=deployed.index,
+        content=deployed.content,
+        engine=deployed.engine,
+    )
+    client = TestClient(app)
+    before = client.get("/api/v1/search", params={"query": "telescope"}).json()
+    assert before["total"] == 5
+    top = before["results"][0]["doc_id"]
+
+    # A separate writer tombstones the top document (a worker would).
+    writer = Index(deployed.index.root)
+    import uuid
+
+    assert writer.delete(uuid.UUID(top))
+
+    after = client.get("/api/v1/search", params={"query": "telescope"}).json()
+    assert after["total"] == 4  # the API reloaded the new manifest
+    assert all(result["doc_id"] != top for result in after["results"])
+
+
 def _snapshot(index: Index, query: str) -> frozenset[str]:
     results = search(index, query, SearchMethod.BM25, k=10)
     return frozenset(str(result.doc) for result in results)
