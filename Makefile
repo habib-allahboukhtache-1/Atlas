@@ -6,7 +6,7 @@ VENV ?= .venv
 PYTHON := $(VENV)/Scripts/python.exe
 PIP := $(VENV)/Scripts/pip.exe
 
-.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean dev dev-api dev-frontend sample-data load
+.PHONY: all install lint format test db-up db-down migrate migrate-down eval bench demo clean dev dev-api dev-frontend sample-data load smoke
 
 all: lint test
 
@@ -85,6 +85,16 @@ demo:
 LOAD_ARGS ?= --rate 2 --duration 20 --methods bm25,hybrid --click-rate 0.2
 load:
 	$(PYTHON) scripts/load_traffic.py $(LOAD_ARGS)
+
+# Phase 11 addendum: end-to-end smoke against a running deployment.
+# Tolerates cold starts (free hosting sleeps), checks health/ready, a
+# public search, and that the admin surface refuses unauthenticated
+# callers. URL is required; an optional read-only token adds the
+# demo-mode write check (SMOKE_ADMIN_TOKEN=...).
+#   make smoke URL=https://your-space.hf.space
+URL ?=
+smoke:
+	$(PYTHON) scripts/smoke.py $(if $(URL),--url $(URL),) $(SMOKE_ARGS)
 
 clean:
 	rm -rf $(VENV) .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage
