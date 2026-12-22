@@ -1,6 +1,10 @@
-# ATLAS Parking Lot
+# ATLAS Parking Lot (history - superseded by docs/roadmap.md)
 
 This document tracks ideas, enhancements, and stretch goals deferred from earlier phases to maintain focus on the current phase objectives.
+
+> **Phase 10**: every item below was triaged into `docs/roadmap.md`
+> (resolved, shipped after being parked, or deferred with a reason).
+> This file stays as history.
 
 ## Phase 1: Ingestion
 - MinHash / SimHash near-duplicate detection for web ingestion.
