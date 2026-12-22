@@ -103,7 +103,13 @@ def rebuild_index(
     if batch_size < 1:
         raise ValueError("batch_size must be >= 1")
     if index_root.exists():
-        shutil.rmtree(index_root)
+        # Clear the CONTENTS, never the directory itself: it may be a
+        # mounted volume (Docker) that cannot be removed.
+        for child in index_root.iterdir():
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
     index = Index(index_root, policy=policy, compressed=compressed)
     active = index_analyzer() if analyzer is None else analyzer
 
