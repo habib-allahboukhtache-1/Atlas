@@ -53,7 +53,8 @@ services:
       - ./data:/app/data
       - ./indexes:/app/indexes
     ports:
-      - "8000:8000"
+      # Host ports configurable: something else may own 8000/3000.
+      - "${ATLAS_API_PORT:-8000}:8000"
     # Migrations first, then serve: the schema is always current.
     entrypoint: ["sh", "-c"]
     command: ["alembic upgrade head && atlas serve --host 0.0.0.0 --port 8000"]
@@ -67,12 +68,13 @@ services:
     build:
       context: ./frontend
       args:
-        NEXT_PUBLIC_API_BASE: http://localhost:8000
+        # The browser reaches the API through the published host port.
+        NEXT_PUBLIC_API_BASE: http://localhost:${ATLAS_API_PORT:-8000}
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "${ATLAS_FRONTEND_PORT:-3000}:3000"
 
   demo:
     profiles: ["demo"]
