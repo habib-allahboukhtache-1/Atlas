@@ -14,7 +14,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# Root-anchored: Python build artifacts live at the repo root; a nested
+# lib/ (e.g. frontend/lib/) is real source and must stay tracked.
+/lib/
 lib64/
 parts/
 sdist/
