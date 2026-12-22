@@ -7,6 +7,8 @@
  * Next reuses the previous page while prefetching, and this only shows
  * while a genuinely new route render is in flight.
  */
+import { WakingUp } from "@/components/WakingUp";
+
 export default function SearchLoading() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6">
@@ -14,6 +16,8 @@ export default function SearchLoading() {
       <p className="font-mono text-xs text-ink-faint" role="status">
         Searching the index...
       </p>
+      {/* Free hosting sleeps: after a few seconds, say why it is slow. */}
+      <WakingUp afterSeconds={8} />
       <div className="flex flex-col gap-3" aria-hidden="true">
         {[0, 1, 2].map((row) => (
           <div key={row} className="glass rounded-xl p-4">
