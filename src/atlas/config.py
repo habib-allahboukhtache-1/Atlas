@@ -106,12 +106,43 @@ class ChunkingConfig(BaseModel):
     )
 
 
-class EmbeddingConfig(BaseModel):
-    """Embedding model settings (ADR 019). Models are open-source and local."""
+class CloudflareConfig(BaseModel):
+    """Cloudflare Workers AI REST credentials (optional remote inference).
 
+    Lets the API run all 7 search modes (embeddings + cross-encoder
+    reranking) inside a 512 MB free container with no PyTorch installed.
+    Local Sentence Transformers stays the default.
+    """
+
+    account_id: str | None = Field(
+        default=None, description="Cloudflare account ID (required when backend='cloudflare')."
+    )
+    api_token: str | None = Field(
+        default=None,
+        description="Cloudflare API token with Workers AI Read/Write (secret: env only).",
+    )
+    timeout_seconds: float = Field(default=30.0, gt=0, description="Per-request HTTP timeout.")
+    pooling: str = Field(
+        default="cls",
+        description="Workers AI embedding pooling ('cls' recommended by Cloudflare, or 'mean').",
+    )
+
+
+class EmbeddingConfig(BaseModel):
+    """Embedding model settings (ADR 019, ADR 030)."""
+
+    backend: str = Field(
+        default="local",
+        description="'local' (Sentence Transformers) or 'cloudflare' (Workers AI REST API).",
+    )
     model_name: str = Field(
         default="sentence-transformers/all-MiniLM-L6-v2",
-        description="Sentence Transformers model name (configurable; CPU-sized default, ADR 019).",
+        description="Model ID for the chosen backend (e.g. '@cf/baai/bge-small-en-v1.5').",
+    )
+    dim: int = Field(
+        default=384,
+        gt=0,
+        description="Vector dimension for remote backends (checked on every response).",
     )
     batch_size: int = Field(default=32, gt=0, description="Texts per encode batch.")
     device: str = Field(default="cpu", description="Inference device ('cpu' default).")
@@ -152,11 +183,15 @@ class FusionConfig(BaseModel):
 
 
 class RerankConfig(BaseModel):
-    """Cross-encoder reranking settings (ADR 019)."""
+    """Cross-encoder reranking settings (ADR 019, ADR 030)."""
 
+    backend: str = Field(
+        default="local",
+        description="'local' (Sentence Transformers) or 'cloudflare' (Workers AI REST API).",
+    )
     model_name: str = Field(
         default="cross-encoder/ms-marco-MiniLM-L-6-v2",
-        description="Sentence Transformers cross-encoder model (configurable).",
+        description="Cross-encoder model ID (e.g. '@cf/baai/bge-reranker-base' on Cloudflare).",
     )
     top_n: int = Field(default=20, gt=0, description="Fused results rescored per query.")
     batch_size: int = Field(default=32, gt=0)
@@ -175,6 +210,7 @@ class SemanticSettings(BaseModel):
     vector: VectorConfig = Field(default_factory=VectorConfig)
     fusion: FusionConfig = Field(default_factory=FusionConfig)
     rerank: RerankConfig = Field(default_factory=RerankConfig)
+    cloudflare: CloudflareConfig = Field(default_factory=CloudflareConfig)
     retrieval_depth_chunks: int = Field(
         default=100, gt=0, description="Chunks fetched per semantic query before aggregation."
     )
@@ -348,6 +384,25 @@ class AtlasSettings(BaseSettings):
             problems.append("semantic.vector.backend='qdrant' needs qdrant_url or qdrant_path")
         if not self.semantic.embedding.model_name.strip():
             problems.append("semantic.embedding.model_name must not be empty")
+        if self.semantic.embedding.backend not in ("local", "cloudflare"):
+            problems.append("semantic.embedding.backend must be 'local' or 'cloudflare'")
+        if self.semantic.rerank.backend not in ("local", "cloudflare"):
+            problems.append("semantic.rerank.backend must be 'local' or 'cloudflare'")
+        if self.semantic.cloudflare.pooling not in ("cls", "mean"):
+            problems.append("semantic.cloudflare.pooling must be 'cls' or 'mean'")
+        uses_cf = (
+            self.semantic.embedding.backend == "cloudflare"
+            or self.semantic.rerank.backend == "cloudflare"
+        )
+        if uses_cf:
+            if not self.semantic.cloudflare.account_id:
+                problems.append(
+                    "semantic.cloudflare.account_id is required when using the 'cloudflare' backend"
+                )
+            if not self.semantic.cloudflare.api_token:
+                problems.append(
+                    "semantic.cloudflare.api_token is required when using the 'cloudflare' backend"
+                )
         if self.api.admin_token and self.api.admin_token == self.api.admin_read_token:
             problems.append(
                 "api.admin_token and api.admin_read_token must differ (roles would collapse)"

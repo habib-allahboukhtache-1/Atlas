@@ -25,9 +25,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from atlas.api.semantic_runtime import make_embedder  # noqa: E402
 from atlas.config import load_settings  # noqa: E402
 from atlas.embeddings.build import build_embeddings  # noqa: E402
-from atlas.embeddings.service import SentenceTransformersEmbedder  # noqa: E402
 from atlas.embeddings.store import QdrantVectorStore  # noqa: E402
 from atlas.indexing.rebuild import rebuild_index  # noqa: E402
 from atlas.ingestion.content_store import ContentStore  # noqa: E402
@@ -71,11 +71,7 @@ def main(argv: list[str]) -> int:
         return 1
     rebuild_index(store, content, root / "index")
 
-    embedder = SentenceTransformersEmbedder(
-        settings.semantic.embedding.model_name,
-        batch_size=settings.semantic.embedding.batch_size,
-        device=settings.semantic.embedding.device,
-    )
+    embedder = make_embedder(settings.semantic)
     meta = embedder.metadata
     docs = store.all_documents()
     from atlas.embeddings.chunking import chunk_document

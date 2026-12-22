@@ -113,6 +113,68 @@ def test_startup_problems_unknown_queue_backend() -> None:
     assert any("queue.backend" in p for p in bad.startup_problems())
 
 
+# -- Cloudflare Workers AI backend selection (ADR 030) ----------------------
+
+
+def test_startup_problems_cloudflare_backend_needs_credentials() -> None:
+    bad = AtlasSettings.model_validate({"semantic": {"embedding": {"backend": "cloudflare"}}})
+    problems = bad.startup_problems()
+    assert any("cloudflare.account_id" in p for p in problems)
+    assert any("cloudflare.api_token" in p for p in problems)
+
+
+def test_startup_problems_rerank_cloudflare_needs_credentials() -> None:
+    bad = AtlasSettings.model_validate({"semantic": {"rerank": {"backend": "cloudflare"}}})
+    assert any("cloudflare.api_token" in p for p in bad.startup_problems())
+
+
+def test_startup_problems_unknown_semantic_backends() -> None:
+    bad = AtlasSettings.model_validate(
+        {
+            "semantic": {
+                "embedding": {"backend": "openai"},
+                "rerank": {"backend": "cohere"},
+                "cloudflare": {"pooling": "max"},
+            }
+        }
+    )
+    problems = bad.startup_problems()
+    assert any("embedding.backend" in p for p in problems)
+    assert any("rerank.backend" in p for p in problems)
+    assert any("cloudflare.pooling" in p for p in problems)
+
+
+def test_cloudflare_backends_with_credentials_are_valid() -> None:
+    ok = AtlasSettings.model_validate(
+        {
+            "semantic": {
+                "embedding": {"backend": "cloudflare"},
+                "rerank": {"backend": "cloudflare"},
+                "cloudflare": {"account_id": "acc-1", "api_token": "tok"},
+            }
+        }
+    )
+    assert ok.startup_problems() == []
+
+
+def test_make_embedder_and_reranker_select_cloudflare_backends() -> None:
+    """Factories build the remote adapters without importing torch."""
+    from atlas.api.semantic_runtime import make_embedder, make_reranker
+    from atlas.config import isolated_settings
+    from atlas.embeddings.cloudflare import CloudflareEmbedder, CloudflareReranker
+
+    settings = isolated_settings()
+    settings.semantic.embedding.backend = "cloudflare"
+    settings.semantic.embedding.model_name = "@cf/baai/bge-small-en-v1.5"
+    settings.semantic.rerank.backend = "cloudflare"
+    settings.semantic.rerank.model_name = "@cf/baai/bge-reranker-base"
+    settings.semantic.cloudflare.account_id = "acc-1"
+    settings.semantic.cloudflare.api_token = "tok-1"
+
+    assert isinstance(make_embedder(settings.semantic), CloudflareEmbedder)
+    assert isinstance(make_reranker(settings.semantic), CloudflareReranker)
+
+
 def test_startup_problems_empty_embedding_model() -> None:
     bad = AtlasSettings.model_validate({"semantic": {"embedding": {"model_name": " "}}})
     assert any("embedding.model_name" in p for p in bad.startup_problems())

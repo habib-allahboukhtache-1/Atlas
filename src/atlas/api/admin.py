@@ -334,7 +334,7 @@ def admin_crawl_resume(
 
 
 _SECRET_FIELDS = frozenset(
-    {"admin_token", "admin_read_token", "hash_salt", "database_url", "qdrant_api_key"}
+    {"admin_token", "admin_read_token", "hash_salt", "database_url", "qdrant_api_key", "api_token"}
 )
 
 

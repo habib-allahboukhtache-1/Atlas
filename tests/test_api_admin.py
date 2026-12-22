@@ -219,6 +219,27 @@ def test_config_view_is_redacted_and_read_only(admin_client: TestClient) -> None
     assert "bm25" in body["settings"]
 
 
+def test_cloudflare_token_is_redacted_in_config_view(stack: FixtureStack) -> None:
+    """The Workers AI token joins the other secrets (ADR 030)."""
+    settings = isolated_settings()
+    settings.api.admin_read_token = "viewer-secret"
+    settings.semantic.cloudflare.api_token = "cf-token-must-not-leak"
+    client = TestClient(
+        create_app(
+            settings=settings,
+            store=stack.store,
+            index=stack.index,
+            content=stack.content,
+            engine=stack.engine,
+            queue=InMemoryQueue(),
+        )
+    )
+    response = client.get("/api/v1/admin/config", headers=VIEWER)
+    assert response.status_code == 200
+    assert "cf-token-must-not-leak" not in response.text
+    assert "<redacted>" in response.text
+
+
 def test_admin_disabled_without_tokens(disabled_client: TestClient) -> None:
     response = disabled_client.get(
         "/api/v1/admin/index/status", headers={"Authorization": "Bearer anything"}

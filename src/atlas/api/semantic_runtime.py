@@ -28,13 +28,15 @@ from atlas.retrieval.semantic import SemanticContext
 
 if TYPE_CHECKING:
     from atlas.api.services import Services
-    from atlas.config import VectorConfig
+    from atlas.config import SemanticSettings, VectorConfig
     from atlas.embeddings.service import Embedder
     from atlas.embeddings.store import VectorStore
     from atlas.ranking.rerank import Reranker
 
 __all__ = [
     "SemanticRuntime",
+    "make_embedder",
+    "make_reranker",
     "make_vector_store",
     "reranker_for",
     "semantic_runtime_for",
@@ -86,15 +88,72 @@ def semantic_runtime_for(services: Services) -> SemanticRuntime:
         return runtime
 
 
+def make_embedder(settings: SemanticSettings) -> Embedder:
+    """Construct the configured embedder: local Sentence Transformers or Cloudflare."""
+    embedding = settings.embedding
+    if embedding.backend == "local":
+        return SentenceTransformersEmbedder(
+            embedding.model_name,
+            batch_size=embedding.batch_size,
+            device=embedding.device,
+            normalize=embedding.normalize,
+            query_prefix=embedding.query_prefix,
+        )
+    if embedding.backend == "cloudflare":
+        from atlas.embeddings.cloudflare import CloudflareEmbedder
+
+        cf = settings.cloudflare
+        if not cf.account_id or not cf.api_token:
+            raise RuntimeError(
+                "Cloudflare embedding backend requires "
+                "ATLAS_SEMANTIC__CLOUDFLARE__ACCOUNT_ID and _API_TOKEN"
+            )
+        return CloudflareEmbedder(
+            embedding.model_name,
+            account_id=cf.account_id,
+            api_token=cf.api_token,
+            dim=embedding.dim,
+            batch_size=embedding.batch_size,
+            normalize=embedding.normalize,
+            query_prefix=embedding.query_prefix,
+            pooling=cf.pooling,
+            timeout_seconds=cf.timeout_seconds,
+        )
+    raise ValueError(
+        f"unknown embedding backend {embedding.backend!r}; expected 'local' or 'cloudflare'"
+    )
+
+
+def make_reranker(settings: SemanticSettings) -> Reranker:
+    """Construct the configured reranker: local cross-encoder or Cloudflare."""
+    config = settings.rerank
+    if config.backend == "local":
+        from atlas.ranking.rerank import CrossEncoderReranker
+
+        return CrossEncoderReranker(
+            config.model_name, batch_size=config.batch_size, device=config.device
+        )
+    if config.backend == "cloudflare":
+        from atlas.embeddings.cloudflare import CloudflareReranker
+
+        cf = settings.cloudflare
+        if not cf.account_id or not cf.api_token:
+            raise RuntimeError(
+                "Cloudflare rerank backend requires "
+                "ATLAS_SEMANTIC__CLOUDFLARE__ACCOUNT_ID and _API_TOKEN"
+            )
+        return CloudflareReranker(
+            config.model_name,
+            account_id=cf.account_id,
+            api_token=cf.api_token,
+            timeout_seconds=cf.timeout_seconds,
+        )
+    raise ValueError(f"unknown rerank backend {config.backend!r}; expected 'local' or 'cloudflare'")
+
+
 def _build_runtime(services: Services) -> SemanticRuntime:
     settings = services.settings
-    embedder: Embedder = services.embedder or SentenceTransformersEmbedder(
-        settings.semantic.embedding.model_name,
-        batch_size=settings.semantic.embedding.batch_size,
-        device=settings.semantic.embedding.device,
-        normalize=settings.semantic.embedding.normalize,
-        query_prefix=settings.semantic.embedding.query_prefix,
-    )
+    embedder: Embedder = services.embedder or make_embedder(settings.semantic)
     vector_store: VectorStore = services.vector_store or make_vector_store(settings.semantic.vector)
     report = build_embeddings(
         services.store.all_documents(),
@@ -122,13 +181,8 @@ def reranker_for(services: Services, runtime: SemanticRuntime) -> Reranker:
             "cross-encoder reranker is unavailable (see server logs)",
         )
     runtime._reranker_built = True
-    from atlas.ranking.rerank import CrossEncoderReranker
-
-    config = services.settings.semantic.rerank
     try:
-        runtime.reranker = CrossEncoderReranker(
-            config.model_name, batch_size=config.batch_size, device=config.device
-        )
+        runtime.reranker = make_reranker(services.settings.semantic)
     except RuntimeError as error:
         raise ApiError(503, CODE_SEMANTIC_UNAVAILABLE, str(error)) from error
     return runtime.reranker
