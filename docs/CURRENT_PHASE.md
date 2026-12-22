@@ -158,3 +158,57 @@ pattern (a fresh clone could not build the UI), `rebuild_index`
 removed the index directory itself (fails on a mounted volume), and
 compose container names/ports clashed with host services and blocked
 `--scale worker`. Full notes in RELEASE_CHECKLIST.md.
+
+---
+
+# Phase 11 addendum - public demo on free hosting
+
+Continues Phase 10 work: the public demo needs free hosting, cold-start
+behavior, a smoke test and a documented command budget. Same rules
+(measurement over claims, tests first for behavior changes).
+
+## Tasks
+
+- [x] **A1 - demo/resilience configuration**: `ATLAS_DEMO__*` (mode,
+      read-only admin, demo token, wake hint seconds) and
+      `ATLAS_RESILIENCE__*` (connect attempts/backoff) settings;
+      `startup_problems()` validates every combination at startup.
+- [x] **A2 - readiness**: `GET /api/v1/ready` reports each dependency
+      (database with cold-start retry, index, queue, vectors) and is 503
+      only when a REQUIRED one is down. `SqlDocumentStore.ping` retries.
+- [x] **A3 - demo-mode admin guard**: operator routes answer 403
+      `demo_read_only` in demo mode, before role checks; a separate
+      demo token grants read-only. Qdrant API key support
+      (`qdrant_api_key`, redacted in the admin config view) and
+      `scripts/bootstrap_qdrant.py` for Qdrant Cloud.
+- [x] **A4 - cold-start hint**: `frontend/components/WakingUp.tsx`
+      (client component, shown after N seconds, aria-live) used by
+      `app/search/loading.tsx`.
+- [x] **A5 - lite profile**: `docker compose -f docker-compose.dev.yml
+      --profile lite up -d --build lite` - one container, SQLite store,
+      in-memory vectors, in-memory queue (`ATLAS_QUEUE__BACKEND=memory`),
+      no external services.
+- [x] **A6 - smoke test**: `scripts/smoke.py` + `make smoke URL=...`:
+      tolerates cold starts, checks health/ready/search, admin 401
+      without a token, demo 403 for writes (with a token).
+- [x] **A7 - Redis command budget**: `scripts/measure_redis_budget.py`
+      -> `docs/benchmarks/redis-command-budget.md` (idle worker 7
+      commands/poll = ~90.7M/month; one job 24; web search 0/request).
+- [x] **A8 - deployment checklist**:
+      `docs/portfolio/deploy-checklist.md` (primary + fallback stacks,
+      re-verification steps, measured-vs-quota table, sleep/wake,
+      keep-alive policy, case-study paragraph); ADR 029.
+
+## Evidence (this addendum)
+
+- New/touched tests: `tests/test_config.py` (startup problems, queue
+  backend), `tests/test_api_ready.py` (readiness contract, cold DB
+  retry), `tests/test_api_admin.py` (demo 403/401, queue backends),
+  `tests/test_document_store.py` (ping retry). Contract-coverage and
+  route-auth guards updated for `/ready`.
+- Measured: cold-start wake tolerated by the smoke (server started 8 s
+  after the smoke: "up after 12.2s (3 attempts)"); Redis counts above
+  from the local container on port 6380.
+- Provider terms re-checked 2026-12-22: HF Docker Spaces may now need a
+  paid plan (flag in the research doc + checklist); everything else as
+  recorded.
