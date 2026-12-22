@@ -167,6 +167,40 @@ def admin_jobs(
     }
 
 
+@router.post("/crawl/jobs/{job_id}/retry")
+def admin_job_retry(
+    request: Request,
+    job_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Re-queue one dead-lettered job (operator)."""
+    _require(request, authorization, _OPERATOR)
+    queue = _queue_for(request)
+    revived = queue.retry_dead(job_id)
+    if revived is None:
+        raise ApiError(404, CODE_NOT_FOUND, f"{job_id} is not a dead job")
+    return {"job_id": revived.id, "status": revived.status.value}
+
+
+@router.post("/crawl/jobs/purge")
+def admin_jobs_purge(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    status: str | None = Query(default=None, description="only this status"),
+) -> dict[str, object]:
+    """Delete jobs (operator): all, or one status (e.g. dead)."""
+    _require(request, authorization, _OPERATOR)
+    queue = _queue_for(request)
+    parsed: JobStatus | None = None
+    if status is not None:
+        try:
+            parsed = JobStatus(status)
+        except ValueError:
+            raise ApiError(422, "validation_error", f"unknown job status {status!r}") from None
+    removed = queue.purge(status=parsed)
+    return {"purged": removed}
+
+
 @router.get("/documents")
 def admin_documents(
     request: Request,
@@ -282,6 +316,45 @@ def admin_crawl_resume(
     _require(request, authorization, _OPERATOR)
     _queue_for(request).set_paused(False)
     return {"paused": False}
+
+
+_SECRET_FIELDS = frozenset({"admin_token", "admin_read_token", "hash_salt", "database_url"})
+
+
+@router.get("/config")
+def admin_config(
+    request: Request,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Typed settings, read-only, secrets redacted (viewer).
+
+    v0.4 changes nothing at runtime: every setting is deployment
+    configuration (env + restart). The view exists so operators can
+    SEE the effective configuration; there is no write route, so there
+    is nothing to log.
+    """
+    _require(request, authorization, _VIEWER)
+    services = _services(request)
+    dump = services.settings.to_run_config()
+
+    def redact(node: object, path: str = "") -> object:
+        if isinstance(node, dict):
+            return {
+                key: (
+                    "<redacted>"
+                    if key in _SECRET_FIELDS
+                    else redact(value, f"{path}.{key}" if path else key)
+                )
+                for key, value in node.items()
+            }
+        return node
+
+    return {
+        "read_only": True,
+        "note": "Settings come from the environment and are applied at startup; "
+        "nothing is changeable at runtime in v0.4.",
+        "settings": redact(dump),
+    }
 
 
 @router.get("/metrics", include_in_schema=True)

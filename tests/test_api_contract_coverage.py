@@ -42,6 +42,18 @@ ENDPOINT_TESTS: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/admin/analytics/health"): "tests/test_api_analytics_routes.py",
     ("GET", "/api/v1/admin/analytics/evaluation"): "tests/test_api_analytics_routes.py",
     ("GET", "/api/v1/admin/analytics/evaluation/diff"): "tests/test_api_analytics_routes.py",
+    ("POST", "/api/v1/admin/analytics/evaluation/run"): "tests/test_lab.py",
+    ("GET", "/api/v1/admin/analytics/evaluation/reports/{job_id}"): "tests/test_lab.py",
+    ("GET", "/api/v1/admin/analytics/evaluation/lab"): "tests/test_lab.py",
+    ("GET", "/api/v1/admin/config"): "tests/test_api_admin.py",
+    ("GET", "/api/v1/admin/documents"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/documents/{doc_id}/recrawl"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/index/merge"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/index/rebuild"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/crawl/pause"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/crawl/resume"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/crawl/jobs/{job_id}/retry"): "tests/test_api_admin.py",
+    ("POST", "/api/v1/admin/crawl/jobs/purge"): "tests/test_api_admin.py",
 }
 
 REPO_ROOT = Path(__file__).resolve().parents[1]

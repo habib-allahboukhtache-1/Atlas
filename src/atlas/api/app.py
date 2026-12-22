@@ -110,7 +110,10 @@ def create_app(
         allow_origins=resolved.api.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        # Authorization: the admin surface (Phase 8/9) authenticates with
+        # bearer tokens from the browser - without it every admin fetch
+        # fails its CORS preflight.
+        allow_headers=["Content-Type", "Authorization"],
     )
     app.state.services = services
     register_error_handlers(app)

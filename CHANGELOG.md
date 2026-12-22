@@ -2,6 +2,48 @@
 
 All notable changes to ATLAS. Every phase ends with an entry.
 
+## [Unreleased] - Phase 9: Analytics, Observability and the Control Room
+
+### Added
+- Analytics events (`src/atlas/analytics/`, ADR 025): typed search,
+  click and crawl events; PostgreSQL tables (Alembic 0002) with
+  time-range indexes; privacy by schema (no IPs, user ids or session
+  identity - the only correlating value is a random per-request id);
+  salted query hashing by default with an explicit raw-text flag;
+  retention setting + `atlas analytics purge`; `docs/privacy.md`.
+- Metrics (ADR 026): from-scratch Counter/Gauge/Histogram with
+  Prometheus text exposition, an authenticated `/admin/metrics`
+  endpoint serving live gauges (queue depth, index size/version/disk,
+  cache hit rate, worker heartbeats, process CPU, Python heap),
+  request/search/latency/error series, and JSON structured logs with
+  request ids. OpenTelemetry tracing parked with the reason.
+- Analytics admin API (ADR 025): search/index/crawl/health and
+  evaluation-history + diff endpoints behind token auth with roles,
+  time windows and bucketing, exact SQL aggregates.
+- Control room UI (ADR 027): token login (sessionStorage), Overview,
+  Search analytics (with zero-result -> Compare investigate links),
+  Index (segments, actions), Crawl management (job feed, controls),
+  Documents (status filter, re-crawl), Evaluation history + diff,
+  Configuration (read-only, redacted), all on the design system in
+  both themes.
+- Search Lab: real evaluation runs as queue jobs with real status
+  progress, parameter sliders, per-query wins/losses linking into the
+  Compare view, saved report history.
+- Load script (`make load`): configurable-rate synthetic traffic
+  with the visible synthetic label everywhere.
+- Additional admin endpoints: documents listing, re-crawl,
+  index merge/rebuild, crawl pause/resume, job retry/purge, config.
+- Queue pause support in both queue implementations.
+
+### Fixed
+- CORS did not allow the `Authorization` header - every browser admin
+  call failed its preflight (found by the control-room e2e).
+- SQLite returns naive datetimes: analytics buckets shifted by the
+  local UTC offset (now normalized with as_utc).
+- Windows: a concurrent reader holding the manifest open made a
+  commit fail with PermissionError (sharing violation); manifest
+  replace and segment reaping now retry transiently.
+
 ## [Unreleased] - Phase 8: Crawler, Background Workers, Incremental Indexing
 
 ### Added

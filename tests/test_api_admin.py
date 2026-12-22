@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from atlas.api import create_app
 from atlas.config import isolated_settings
+from atlas.jobs.backoff import BackoffPolicy
 from atlas.jobs.memory import InMemoryQueue
 
 if TYPE_CHECKING:
@@ -140,6 +141,82 @@ def test_metrics_requires_auth_and_exposes_live_series(admin_client: TestClient)
     assert 'atlas_searches_total{cache_hit="false",method="bm25"} 1.0' in body
     assert "atlas_search_latency_ms_bucket" in body
     assert "atlas_http_requests_total" in body
+
+
+def test_documents_listing_and_recrawl(admin_client: TestClient) -> None:
+    assert admin_client.get("/api/v1/admin/documents").status_code == 401
+    listing = admin_client.get("/api/v1/admin/documents", headers=VIEWER)
+    assert listing.status_code == 200
+    body = listing.json()
+    assert body["total"] == 28
+    assert len(body["documents"]) >= 1
+    doc = body["documents"][0]
+    assert {"id", "source", "extraction_status"} <= set(doc)
+
+    filtered = admin_client.get("/api/v1/admin/documents?status=extracted", headers=VIEWER)
+    assert all(d["extraction_status"] == "extracted" for d in filtered.json()["documents"])
+
+    forbidden = admin_client.post(f"/api/v1/admin/documents/{doc['id']}/recrawl", headers=VIEWER)
+    assert forbidden.status_code == 403
+    recrawl = admin_client.post(f"/api/v1/admin/documents/{doc['id']}/recrawl", headers=OPERATOR)
+    assert recrawl.status_code == 202
+    assert recrawl.json()["url"] == doc["source"]
+    missing = admin_client.post(
+        "/api/v1/admin/documents/00000000-0000-0000-0000-000000000000/recrawl",
+        headers=OPERATOR,
+    )
+    assert missing.status_code == 404
+
+
+def test_index_merge_and_rebuild_actions(admin_client: TestClient) -> None:
+    assert admin_client.post("/api/v1/admin/index/merge", headers=VIEWER).status_code == 403
+    merged = admin_client.post("/api/v1/admin/index/merge", headers=OPERATOR)
+    assert merged.status_code == 200
+    body = merged.json()
+    assert body["segments_after"] <= max(body["segments_before"], 1)
+    rebuilt = admin_client.post("/api/v1/admin/index/rebuild", headers=OPERATOR)
+    assert rebuilt.status_code == 202
+    assert rebuilt.json()["status"] == "queued"
+
+
+def test_crawl_pause_resume_and_job_controls(admin_client: TestClient) -> None:
+    assert admin_client.post("/api/v1/admin/crawl/pause", headers=VIEWER).status_code == 403
+    assert admin_client.post("/api/v1/admin/crawl/pause", headers=OPERATOR).json() == {
+        "paused": True
+    }
+    assert admin_client.post("/api/v1/admin/crawl/resume", headers=OPERATOR).json() == {
+        "paused": False
+    }
+
+    # No dead jobs yet: retry is an honest 404.
+    unknown = admin_client.post("/api/v1/admin/crawl/jobs/nope/retry", headers=OPERATOR)
+    assert unknown.status_code == 404
+
+    # Make a real dead job, then retry and purge it through the API.
+    queue = admin_client.app.state.services.queue  # type: ignore[attr-defined]
+    job = queue.enqueue("t", {}, max_attempts=1)
+    claimed = queue.dequeue(worker_id="test", visibility_timeout=5)
+    assert claimed is not None
+    queue.fail(claimed, "broken", backoff=BackoffPolicy(base_seconds=0.001, cap_seconds=0.001))
+    retried = admin_client.post(f"/api/v1/admin/crawl/jobs/{job.id}/retry", headers=OPERATOR)
+    assert retried.status_code == 200
+    assert retried.json()["status"] == "queued"
+    purged = admin_client.post("/api/v1/admin/crawl/jobs/purge?status=queued", headers=OPERATOR)
+    assert purged.status_code == 200
+    assert purged.json()["purged"] >= 1
+
+
+def test_config_view_is_redacted_and_read_only(admin_client: TestClient) -> None:
+    response = admin_client.get("/api/v1/admin/config", headers=VIEWER)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["read_only"] is True
+    text = response.text
+    # Secrets never leave the server, even to an authenticated viewer.
+    assert "operator-secret" not in text
+    assert "viewer-secret" not in text
+    assert "<redacted>" in text
+    assert "bm25" in body["settings"]
 
 
 def test_admin_disabled_without_tokens(disabled_client: TestClient) -> None:

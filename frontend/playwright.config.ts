@@ -46,13 +46,28 @@ export default defineConfig({
       // HF_HUB_OFFLINE: the models are cached; a hub version-check on a
       // flaky network must never stall server boot.
       command: `"${python}" "${sampleApi}"`,
-      env: { HF_HUB_OFFLINE: "1" },
-      url: "http://127.0.0.1:8000/api/v1/health",
+      env: {
+        // Playwright REPLACES the environment with this object: keep the
+        // parent env (PATH/SystemRoot on Windows - without it the spawned
+        // server hangs on socket init after loading models).
+        ...process.env,
+        HF_HUB_OFFLINE: "1",
+        // A dedicated port: on some machines another relay squats :8000 and
+        // answers its health check with 404 even while uvicorn "serves".
+        ATLAS_SAMPLE_PORT: "8010",
+        // Dev-only tokens for the e2e control room (secrets never in git;
+        // these are throwaway test values, overridden in any real setup).
+        ATLAS_API__ADMIN_TOKEN: "e2e-operator-token",
+        ATLAS_API__ADMIN_READ_TOKEN: "e2e-viewer-token",
+        ATLAS_SAMPLE_WORKER: "1", // in-process worker so lab jobs really run
+      },
+      url: "http://127.0.0.1:8010/api/v1/health",
       reuseExistingServer: true,
       timeout: 300_000,
     },
     {
       command: "npm run dev",
+      env: { ...process.env, NEXT_PUBLIC_API_BASE: "http://127.0.0.1:8010" },
       url: "http://localhost:3000",
       reuseExistingServer: true,
       timeout: 180_000,

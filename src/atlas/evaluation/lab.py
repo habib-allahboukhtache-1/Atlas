@@ -33,7 +33,11 @@ if TYPE_CHECKING:
 
 __all__ = ["LAB_REPORTS_DIR", "LabParams", "load_lab_report", "report_summary", "run_lab"]
 
-LAB_REPORTS_DIR = Path("reports") / "lab"
+# Anchored at the repository root (this file is src/atlas/evaluation/),
+# never at the process cwd: the control room sends fixed choices like
+# "benchmarks/fixture" regardless of where the API was started from.
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+LAB_REPORTS_DIR = _REPO_ROOT / "reports" / "lab"
 
 _LEXICAL = ("boolean", "tfidf", "bm25", "bm25f")
 _SEMANTIC = ("semantic", "hybrid", "hybrid_rerank", "hybrid_weighted")
@@ -64,8 +68,14 @@ class LabParams(BaseModel):
             raise ValueError(
                 f"unknown method {self.method!r}; expected one of {(*_LEXICAL, *_SEMANTIC)}"
             )
-        if not (self.benchmark_dir / f"queries_{self.split}.jsonl").exists():
+        resolved = (
+            self.benchmark_dir
+            if self.benchmark_dir.is_absolute()
+            else _REPO_ROOT / self.benchmark_dir
+        )
+        if not (resolved / f"queries_{self.split}.jsonl").exists():
             raise ValueError(f"no queries_{self.split}.jsonl under {self.benchmark_dir}")
+        object.__setattr__(self, "benchmark_dir", resolved)
         return self
 
     @property
@@ -124,11 +134,15 @@ def run_lab(
 
     method_report = evaluate(params.method)
     baseline = evaluate("bm25") if params.method != "bm25" else method_report
-    return _combine(params, method_report, baseline)
+    texts = {query.query_id: query.text for query in queries}
+    return _combine(params, method_report, baseline, texts)
 
 
 def _combine(
-    params: LabParams, method_report: EvaluationReport, baseline: EvaluationReport
+    params: LabParams,
+    method_report: EvaluationReport,
+    baseline: EvaluationReport,
+    query_texts: dict[str, str],
 ) -> dict[str, Any]:
     by_query = {outcome.query_id: outcome for outcome in baseline.per_query}
     rows: list[dict[str, Any]] = []
@@ -141,6 +155,7 @@ def _combine(
         rows.append(
             {
                 "query_id": outcome.query_id,
+                "query_text": query_texts.get(outcome.query_id, ""),
                 "method": outcome.metrics.ndcg_at_k,
                 "baseline": base.metrics.ndcg_at_k,
                 "delta": outcome.metrics.ndcg_at_k - base.metrics.ndcg_at_k,

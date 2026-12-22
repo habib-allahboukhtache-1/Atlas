@@ -339,9 +339,9 @@ def _finish(
     registry.histogram(
         "atlas_search_latency_ms", "Search request latency in milliseconds."
     ).observe((time.perf_counter() - started) * 1000.0, method=request.method)
-    registry.counter(
-        "atlas_searches_total", "Search requests by method and cache outcome."
-    ).inc(method=request.method, cache_hit=str(cache_hit).lower())
+    registry.counter("atlas_searches_total", "Search requests by method and cache outcome.").inc(
+        method=request.method, cache_hit=str(cache_hit).lower()
+    )
 
     event_store = services.event_store
     settings = services.settings.analytics

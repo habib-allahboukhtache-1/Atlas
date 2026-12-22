@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Evidence screenshots (B5 gate): real runs of the real UI over
@@ -56,4 +56,66 @@ test("capture gate screenshots", async ({ page }) => {
     .click();
   await expect(page.getByLabel("Document content")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/document-page.png` });
+});
+
+const ADMIN_TOKEN = "e2e-operator-token";
+const API = process.env.NEXT_PUBLIC_API_BASE ?? "http://127.0.0.1:8010";
+
+async function signIn(page: Page): Promise<void> {
+  await page.addInitScript(
+    ([key, value]) => window.sessionStorage.setItem(key, value),
+    ["atlas-admin-token", ADMIN_TOKEN],
+  );
+}
+
+test("capture control-room screenshots", async ({ page }) => {
+  // Real traffic first, generated exactly like `make load` (same
+  // synthetic header), so every dashboard shows real numbers.
+  const queries = ["telescope", "galaxy survey", "volcano eruption", "observatry", "adaptive optics", "museum", "radio telescope", "lava"];
+  for (const [n, query] of queries.entries()) {
+    const response = await page.request.get(
+      `${API}/api/v1/search?query=${encodeURIComponent(query)}&method=${n % 3 === 0 ? "hybrid" : "bm25"}`,
+      { headers: { "X-Atlas-Synthetic": "true" } },
+    );
+    expect(response.ok()).toBeTruthy();
+    const payload = (await response.json()) as {
+      request_id: string;
+      results: { doc_id: string }[];
+    };
+    if (payload.results[0]) {
+      await page.request.post(`${API}/api/v1/search/click`, {
+        data: {
+          request_id: payload.request_id,
+          doc_id: payload.results[0].doc_id,
+          rank: 1,
+          synthetic: true,
+        },
+      });
+    }
+  }
+
+  await page.goto("/admin/login");
+  await page.screenshot({ path: `${SHOTS}/admin-login.png` });
+
+  await signIn(page);
+  const pages: [string, string][] = [
+    ["/admin", "admin-overview"],
+    ["/admin/search", "admin-search"],
+    ["/admin/index", "admin-index"],
+    ["/admin/crawl", "admin-crawl"],
+    ["/admin/documents", "admin-documents"],
+    ["/admin/evaluation", "admin-evaluation"],
+    ["/admin/config", "admin-config"],
+  ];
+  for (const [path, name] of pages) {
+    await page.goto(path);
+    await page.waitForTimeout(400); // let client fetches settle
+    await page.screenshot({ path: `${SHOTS}/${name}.png` });
+  }
+
+  // The Search Lab with a completed run in view.
+  await page.goto("/admin/lab");
+  await page.getByRole("button", { name: "Run evaluation" }).click();
+  await expect(page.getByText("NDCG@k")).toBeVisible({ timeout: 120_000 });
+  await page.screenshot({ path: `${SHOTS}/admin-lab.png` });
 });

@@ -116,6 +116,9 @@ def main() -> None:
     else:
         print("semantic modes: unavailable (install the semantic extra)", flush=True)
     settings = isolated_settings()
+    # The admin tokens are SECRETS: environment only, never defaults.
+    settings.api.admin_token = os.environ.get("ATLAS_API__ADMIN_TOKEN")
+    settings.api.admin_read_token = os.environ.get("ATLAS_API__ADMIN_READ_TOKEN")
     # Analytics: events land in the same SQLite file, so the control
     # room (`make load` + admin API) has real data to show.
     from atlas.analytics.schema import metadata as analytics_metadata
@@ -135,6 +138,41 @@ def main() -> None:
         ),
         flush=True,
     )
+
+    # Jobs: one in-process queue shared by the API (admin actions) and
+    # an optional in-process worker, so Search Lab runs really execute.
+    from atlas.indexing.incremental import IndexLedger
+    from atlas.jobs.memory import InMemoryQueue
+    from atlas.jobs.registry import available_handlers, reset_registry
+    from atlas.jobs.worker import Worker, WorkerConfig
+    from atlas.pipeline.context import PipelineContext
+    from atlas.pipeline.stages import register_pipeline_handlers
+    from atlas.retrieval.semantic import SemanticContext
+
+    queue = InMemoryQueue()
+    state_dir = root / "crawl-state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    context = PipelineContext(
+        settings=settings,
+        store=store,
+        content=content,
+        index=index,
+        queue=queue,
+        ledger=IndexLedger(state_dir / "index-ledger.json"),
+        dedupe_index_path=state_dir / "duplicates.json",
+        crawl_state_dir=state_dir,
+        semantic=(
+            SemanticContext(embedder=embedder, store=vector_store)
+            if embedder is not None and vector_store is not None
+            else None
+        ),
+        reranker=reranker,
+        embedder=embedder,
+        vector_store=vector_store,
+    )
+    reset_registry()
+    register_pipeline_handlers(context)
+
     app = create_app(
         settings=settings,
         store=store,
@@ -145,7 +183,19 @@ def main() -> None:
         reranker=reranker,
         vector_store=vector_store,
         event_store=event_store,
+        queue=queue,
     )
+    if os.environ.get("ATLAS_SAMPLE_WORKER") == "1":
+        import threading
+
+        worker = Worker(
+            queue,
+            available_handlers(),
+            WorkerConfig(concurrency=1, per_type_concurrency=1, poll_interval=0.1),
+        )
+        threading.Thread(target=worker.run, name="sample-worker", daemon=True).start()
+        print("in-process worker: running", flush=True)
+
     port = int(os.environ.get("ATLAS_SAMPLE_PORT", "8000"))
     print(f"sample API serving on :{port}", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

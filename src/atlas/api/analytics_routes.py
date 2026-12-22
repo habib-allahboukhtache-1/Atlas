@@ -265,11 +265,16 @@ def analytics_health(
     }
 
 
+# Repository root, anchored at this file - never at the process cwd
+# (the API may be started from anywhere, e.g. frontend/ during e2e).
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
 def _report_paths(services: Services) -> list[Path]:
     roots = [
-        Path("docs") / "benchmarks",
+        _REPO_ROOT / "docs" / "benchmarks",
         services.settings.storage.reports_dir,
-        Path("reports") / "lab",
+        _REPO_ROOT / "reports" / "lab",
     ]
     found: list[Path] = []
     for root in roots:

@@ -68,6 +68,20 @@ def test_cors_allows_configured_origin_only(stack: FixtureStack) -> None:
     with TestClient(app) as other:
         response = other.get("/api/v1/health", headers={"Origin": "https://evil.example"})
         assert response.headers.get("access-control-allow-origin") is None
+    # The admin UI sends Authorization - its preflight must pass (Phase 9).
+    with TestClient(app) as preflight:
+        response = preflight.options(
+            "/api/v1/admin/analytics/health",
+            headers={
+                "Origin": "http://localhost:3000",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        assert response.status_code == 200
+        assert (
+            "authorization" in (response.headers.get("access-control-allow-headers") or "").lower()
+        )
 
 
 def test_manifest_version_property_increases_per_commit(tmp_path: Path) -> None:

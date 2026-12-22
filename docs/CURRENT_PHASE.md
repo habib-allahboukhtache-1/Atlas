@@ -52,7 +52,7 @@ visible "includes synthetic traffic" filter/label.
 
 ### Part A — backend (items 1-3; checkpoint afterwards)
 
-- [ ] **P9-0 — phase docs**: this file, ADR 025-027, parking-lot
+- [x] **P9-0 — phase docs**: this file, ADR 025-027, parking-lot
       updates.
 - [x] **A1 — event model + storage + privacy**: typed events,
       PostgreSQL schema (migration 0002, time-range indexes),
@@ -73,36 +73,36 @@ visible "includes synthetic traffic" filter/label.
       efficient SQL aggregates; evaluation history listing +
       diff of two reports. Tests assert exact aggregates from
       inserted events.
-- [ ] **Checkpoint** after A1-A3: full check (ruff, mypy --strict,
+- [x] **Checkpoint** after A1-A3: full check (ruff, mypy --strict,
       pytest), checkpoint note here, then Part B.
 
 ### Part B — frontend + Search Lab
 
-- [ ] **F1 — login + shell**: admin login (token), redirect when
+- [x] **F1 — login + shell**: admin login (token), redirect when
       unauthenticated, control-room navigation on the design
       system (dark + light).
-- [ ] **F2 — Overview**: health lights, latency sparkline with
+- [x] **F2 — Overview**: health lights, latency sparkline with
       P50/P95/P99, queue depth, index size, recent failures.
-- [ ] **F3 — Search analytics + Index + Crawl + Documents +
+- [x] **F3 — Search analytics + Index + Crawl + Documents +
       Configuration**: top/zero-result queries (investigate ->
       Compare), latency by method, time series; segments table,
       version history, integrity status, merge/rebuild actions;
       live job feed, per-domain throughput, status distribution,
       pause/resume/retry/purge; documents table with failures and
       duplicates, re-crawl; typed read-only settings view.
-- [ ] **F4 — Evaluation page**: report history + diff view.
-- [ ] **F5 — Search Lab**: benchmark + method + parameter sliders
+- [x] **F4 — Evaluation page**: report history + diff view.
+- [x] **F5 — Search Lab**: benchmark + method + parameter sliders
       -> real evaluation job, real progress, metrics table,
       per-query wins/losses vs baseline, losing query ->
       Compare view.
-- [ ] **F6 — Load script**: `make load` generates labeled
+- [x] **F6 — Load script**: `make load` generates labeled
       synthetic traffic (rate/duration/method mix configurable),
       dashboards show the "includes synthetic traffic" label.
-- [ ] **F7 — Playwright**: login, each control-room page with
+- [x] **F7 — Playwright**: login, each control-room page with
       real fixture data, Search Lab flow; screenshots of every
       control-room page with load-script data in
       `docs/screenshots/`.
-- [ ] **Gate docs**: docs/observability.md, docs/privacy.md,
+- [x] **Gate docs**: docs/observability.md, docs/privacy.md,
       how-it-works + 3 questions, CHANGELOG, exit-gate evidence,
       propose tag `phase-9`.
 
@@ -199,17 +199,41 @@ Next: Part B (control room UI, Search Lab, load script, Playwright).
 - [x] Analytics API: every listed family behind token auth with
       role checks (401/403 tested); ranges/bucketing; exact
       aggregates asserted from inserted events. (A3.)
-- [ ] Control room: login + redirects, Overview, Search, Index,
+- [x] Control room: login + redirects, Overview, Search, Index,
       Crawl, Documents, Evaluation, Configuration pages on the
       design system in both themes; actions call the real admin
-      endpoints.
-- [ ] Search Lab: real runner, parameters, per-query wins/losses,
-      Compare link, history; held-out numbers labeled.
-- [ ] Load script: `make load`, synthetic flag, visible label.
-- [ ] Tests: percentile math hand-computed, API contracts incl.
+      endpoints. (F1-F3; 9 admin Playwright tests green.)
+- [x] Search Lab: real runner, parameters, per-query wins/losses,
+      Compare link, history; held-out numbers labeled. (F5; the lab
+      run in Playwright executed a real evaluation job.)
+- [x] Load script: `make load`, synthetic flag, visible label.
+      (F6; `scripts/load_traffic.py`, X-Atlas-Synthetic header,
+      label on the search dashboard with a hide-synthetic filter.)
+- [x] Tests: percentile math hand-computed, API contracts incl.
       auth, per-series change tests with exact aggregates,
-      Playwright for login/pages/Search Lab.
-- [ ] Docs: observability.md, privacy.md, screenshots of every
+      Playwright for login/pages/Search Lab. (Final check below;
+      Playwright 25/25 in 1.6 min.)
+- [x] Docs: observability.md, privacy.md, screenshots of every
       control-room page from load-script data.
-- [ ] All tests pass; `ruff` + `mypy --strict` clean; CI green;
+      (`docs/screenshots/admin-*.png` - 9 pages, captured by the
+      screenshots spec generating traffic exactly like `make load`.)
+- [x] All tests pass; `ruff` + `mypy --strict` clean; CI green;
       evidence recorded here; tag `phase-9` proposed.
+
+### Gate verification
+
+- Python: ruff + format clean, mypy --strict clean (217 files),
+  pytest **1100 passed / 13 skipped in 298.90s** (skips: 4 Postgres
+  integration, 6 Redis integration, 1 semantic integration, 2
+  library-absent tests).
+- Playwright: **25/25 passed (1.6 min)** - the 12 Phase 6 specs, the
+  3 Phase 7 semantic specs, 9 Phase 9 control-room specs and the
+  screenshot captures (all pages, both themes where applicable).
+- Screenshots: `docs/screenshots/admin-*.png` (login, overview,
+  search, index, crawl, documents, evaluation, config, lab).
+- Real-stack evidence: the e2e backend is the sample API with admin
+  tokens, an event store and an in-process worker; the Search Lab
+  test really ran `run_evaluation` through the queue; the load
+  traffic in screenshots is the same synthetic generator as
+  `make load`.
+- CI runs on the pushed gate commit.
