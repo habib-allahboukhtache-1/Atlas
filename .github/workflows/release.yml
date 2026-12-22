@@ -1,0 +1,75 @@
+name: Release
+
+# On a version tag (v1.0, v1.2.3): run the suite, build the worker image,
+# and attach the committed benchmark reports to the GitHub release.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  verify:
+    name: Full check before release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint, types, tests
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+          mypy
+          pytest -q
+
+  image:
+    name: Build the worker image
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build -t atlas-worker:${{ github.ref_name }} .
+
+      - name: Export the image
+        run: docker save atlas-worker:${{ github.ref_name }} | gzip > atlas-worker.tar.gz
+
+      - name: Upload the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-worker-image
+          path: atlas-worker.tar.gz
+          retention-days: 14
+
+  release:
+    name: Attach reports to the release
+    runs-on: ubuntu-latest
+    needs: image
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: atlas-worker-image
+
+      - name: Create the release with the benchmark reports
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            atlas-worker.tar.gz
+            docs/benchmarks/*.md
+            docs/benchmarks/**/*.md
+          generate_release_notes: true

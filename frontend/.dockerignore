@@ -1,0 +1,10 @@
+# Keep the frontend image build context small.
+node_modules/
+.next/
+out/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+*.tsbuildinfo
+next-env.d.ts

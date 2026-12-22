@@ -24,8 +24,18 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     env:
       ATLAS_INTEGRATION_DATABASE_URL: postgresql+psycopg://atlas:atlas@localhost:5432/atlas
+      ATLAS_REDIS_URL: redis://127.0.0.1:6379/15
     steps:
       - uses: actions/checkout@v4
 
@@ -51,3 +61,45 @@ jobs:
 
       - name: Pytest
         run: pytest -v
+
+      - name: Dependency audit (Python)
+        # Policy (docs/security.md): report every finding; the step fails
+        # on any known vulnerability so a waiver is a deliberate, reviewed
+        # change below, never a silent pass.
+        #
+        # WAIVER CVE-2026-137940 (pillow 13.0.0, transitive via pypdf):
+        # no fixed release exists (13.0.0 is the latest), and the
+        # vulnerable code paths are image handling, which ATLAS never
+        # invokes (pypdf is used for text extraction only). Re-check on
+        # every pillow release; tracked in docs/roadmap.md.
+        run: |
+          pip install pip-audit
+          pip-audit --skip-editable --ignore-vuln CVE-2026-137940
+
+  frontend:
+    name: Frontend typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Dependency audit (npm)
+        run: npm audit --audit-level=high

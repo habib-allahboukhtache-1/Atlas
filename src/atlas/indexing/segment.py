@@ -389,24 +389,47 @@ class SegmentPostingsCursor:
         The target need not exist in this segment (postings lists are
         sparse): the insertion ordinal locates it anyway. Uses the skip
         table to jump whole 128-entry groups, then decodes forward.
+
+        Never rewinds: when the cursor is already past the target's group
+        start (the common case in an intersection - the other list drives
+        target forward monotonically), decoding simply continues from the
+        current position. Rewinding per call made skip_to re-decode the
+        same entries over and over: it was 79% of query time (Phase 10
+        profile), and this fast path is the fix.
         """
         self._ensure_loaded()
-        self._current = None
         if self._entry_count == 0:
             self._exhausted = True
             self._next_index = self._entry_count
+            self._current = None
             return
+        if self._current is not None and self._current.doc == target:
+            return  # exactly positioned
+        self._current = None
         ordinal = self._segment.insertion_ordinal(target)
         group = max(bisect.bisect_right(self._skip_ordinals, ordinal) - 1, 0)
-        self._next_index = group * _SKIP_INTERVAL
-        self._offset = self._skip_offsets[group]
-        self._previous_ordinal = self._skip_ordinals[group]
-        # Entry 0 is absolute even in compressed blocks; group starts > 0
-        # need the skip ordinal to re-baseline the delta chain.
-        self._baseline = self._next_index > 0
-        self._exhausted = False
-        if self._next_index > 0:
-            self._groups_skipped += 1
+        group_start = group * _SKIP_INTERVAL
+        # Fast path only when the target is still AHEAD of everything
+        # decoded so far: no entry >= target can have been skipped, so
+        # continuing monotonically is exact. A backward target rewinds to
+        # the group start (the original semantics, which also re-opens an
+        # exhausted cursor - the phrase filter seeks backwards).
+        already_past = (
+            not self._exhausted
+            and self._next_index > group_start
+            and self._previous_ordinal >= self._skip_ordinals[group]
+            and self._previous_ordinal < ordinal
+        )
+        if not already_past:
+            self._next_index = group_start
+            self._offset = self._skip_offsets[group]
+            self._previous_ordinal = self._skip_ordinals[group]
+            self._exhausted = False
+            # Entry 0 is absolute even in compressed blocks; group starts > 0
+            # need the skip ordinal to re-baseline the delta chain.
+            self._baseline = self._next_index > 0
+            if self._next_index > 0:
+                self._groups_skipped += 1
         while self._next_index < self._entry_count:
             posting = self._decode_raw()
             if posting.doc >= target:

@@ -5,7 +5,6 @@
 services:
   redis:
     image: redis:7-alpine
-    container_name: atlas-redis
     ports:
       - "6379:6379"
     healthcheck:
@@ -26,14 +25,74 @@ services:
       ATLAS_STORAGE__DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
       ATLAS_CRAWL__ALLOWED_DOMAINS: '["127.0.0.1"]'
       ATLAS_CRAWL__ALLOW_LOOPBACK: "true"
+      ATLAS_API__ADMIN_TOKEN: ${ATLAS_API__ADMIN_TOKEN:-}
+      ATLAS_API__ADMIN_READ_TOKEN: ${ATLAS_API__ADMIN_READ_TOKEN:-}
     volumes:
       - ./data:/app/data
       - ./indexes:/app/indexes
     command: ["worker"]
 
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ATLAS_STORAGE__DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
+      ATLAS_QUEUE__REDIS_URL: redis://redis:6379/0
+      ATLAS_SEMANTIC__VECTOR__BACKEND: qdrant
+      ATLAS_SEMANTIC__VECTOR__QDRANT_URL: http://qdrant:6333
+      ATLAS_API__CORS_ORIGINS: '["http://localhost:3000"]'
+      ATLAS_API__ADMIN_TOKEN: ${ATLAS_API__ADMIN_TOKEN:-}
+      ATLAS_API__ADMIN_READ_TOKEN: ${ATLAS_API__ADMIN_READ_TOKEN:-}
+      ATLAS_ANALYTICS__HASH_SALT: ${ATLAS_ANALYTICS__HASH_SALT:-}
+    volumes:
+      - ./data:/app/data
+      - ./indexes:/app/indexes
+    ports:
+      - "8000:8000"
+    # Migrations first, then serve: the schema is always current.
+    entrypoint: ["sh", "-c"]
+    command: ["alembic upgrade head && atlas serve --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE: http://localhost:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+  demo:
+    profiles: ["demo"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+      - ./indexes:/app/indexes
+    environment:
+      ATLAS_STORAGE__DATABASE_URL: postgresql+psycopg://atlas:atlas@postgres:5432/atlas
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        alembic upgrade head &&
+        atlas ingest benchmarks/fixture/corpus.jsonl &&
+        atlas rebuild-index && echo "demo corpus loaded"
+
   qdrant:
     image: qdrant/qdrant:v1.12.4
-    container_name: atlas-qdrant
     ports:
       - "6333:6333"
       - "6334:6334"
@@ -47,7 +106,6 @@ services:
 
   postgres:
     image: postgres:16-alpine
-    container_name: atlas-postgres
     environment:
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: atlas

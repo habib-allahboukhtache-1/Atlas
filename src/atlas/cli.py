@@ -65,12 +65,23 @@ def build_parser() -> argparse.ArgumentParser:
     jobs_retry.add_argument("job_id", type=str)
     jobs_purge = jobs_sub.add_parser("purge", help="delete jobs")
     jobs_purge.add_argument("--status", type=str, default=None, help="only this status")
+    index_cmd = sub.add_parser("index", help="index maintenance (Phase 10)")
+    index_sub = index_cmd.add_subparsers(dest="index_command", required=True)
+    verify = index_sub.add_parser("verify", help="verify checksums, tombstones and statistics")
+    verify.add_argument("--index-dir", type=str, default=None)
+    backup_cmd = sub.add_parser("backup", help="back up index, content and metadata")
+    backup_cmd.add_argument("--to", type=str, required=True, help="backup directory")
+    restore_cmd = sub.add_parser("restore", help="restore from a backup directory")
+    restore_cmd.add_argument("--from", dest="from_dir", type=str, required=True)
     analytics = sub.add_parser("analytics", help="analytics maintenance (Phase 9)")
     analytics_sub = analytics.add_subparsers(dest="analytics_command", required=True)
     purge = analytics_sub.add_parser("purge", help="delete events past retention")
     purge.add_argument(
         "--before", type=str, default=None, help="ISO timestamp (default: retention window)"
     )
+    serve = sub.add_parser("serve", help="run the HTTP API (Phase 10)")
+    serve.add_argument("--host", type=str, default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
     worker = sub.add_parser("worker", help="run background workers (Phase 8)")
     worker.add_argument(
         "--job-types",
@@ -118,12 +129,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_rebuild_index(args)
     if args.command == "worker":
         return _cmd_worker(args)
+    if args.command == "serve":
+        return _cmd_serve(args)
     if args.command == "crawl":
         return _cmd_crawl(args)
     if args.command == "jobs":
         return _cmd_jobs(args)
     if args.command == "analytics":
         return _cmd_analytics(args)
+    if args.command == "index":
+        return _cmd_index_maintenance(args)
+    if args.command == "backup":
+        return _cmd_backup(args)
+    if args.command == "restore":
+        return _cmd_restore(args)
     if args.command == "eval":
         try:
             if args.eval_command == "run":
@@ -289,6 +308,71 @@ def _cmd_jobs(args: argparse.Namespace) -> int:
         queue.close()
 
 
+def _cmd_index_maintenance(args: argparse.Namespace) -> int:
+    """`atlas index verify`: non-zero exit when the index has problems."""
+    from atlas.indexing.maintenance import verify_index
+
+    settings = load_settings()
+    root = Path(args.index_dir) if args.index_dir else settings.storage.index_dir
+    report = verify_index(root)
+    print(
+        f"index {root}: {'OK' if report.ok else 'PROBLEMS'} - "
+        f"{report.num_docs} doc(s), {report.segments} segment(s), "
+        f"manifest v{report.manifest_version}"
+    )
+    for problem in report.problems:
+        print(f"  - {problem}", file=sys.stderr)
+    return 0 if report.ok else 1
+
+
+def _cmd_backup(args: argparse.Namespace) -> int:
+    from atlas.indexing.maintenance import backup
+
+    settings = load_settings()
+    engine = sa.create_engine(settings.storage.database_url)
+    try:
+        store = SqlDocumentStore(engine)
+        content = ContentStore(settings.storage.data_dir / "content")
+        report = backup(
+            Path(args.to),
+            index_root=settings.storage.index_dir,
+            content=content,
+            store=store,
+        )
+    finally:
+        engine.dispose()
+    print(
+        f"backup written to {report.target}: {report.documents} document row(s), "
+        f"{report.index_bytes} index byte(s), {report.content_bytes} content byte(s)"
+    )
+    return 0
+
+
+def _cmd_restore(args: argparse.Namespace) -> int:
+    from atlas.indexing.maintenance import restore
+
+    settings = load_settings()
+    engine = sa.create_engine(settings.storage.database_url)
+    try:
+        store = SqlDocumentStore(engine)
+        content = ContentStore(settings.storage.data_dir / "content")
+        report = restore(
+            Path(args.from_dir),
+            index_root=settings.storage.index_dir,
+            content=content,
+            store=store,
+        )
+    finally:
+        engine.dispose()
+    print(
+        f"restored {report.documents} document row(s); index verify: "
+        f"{'OK' if report.verify.ok else 'PROBLEMS'}"
+    )
+    for problem in report.verify.problems:
+        print(f"  - {problem}", file=sys.stderr)
+    return 0 if report.verify.ok else 1
+
+
 def _cmd_analytics(args: argparse.Namespace) -> int:
     """Analytics maintenance: the retention purge (Phase 9, ADR 025)."""
     from datetime import UTC, datetime
@@ -309,6 +393,20 @@ def _cmd_analytics(args: argparse.Namespace) -> int:
     finally:
         engine.dispose()
     print(f"purged {removed} event(s)")
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    """Serve the API from typed settings (`atlas serve`, used by Compose)."""
+    import uvicorn
+
+    uvicorn.run(
+        "atlas.api.app:create_app",
+        factory=True,
+        host=args.host,
+        port=args.port,
+        log_level="info",
+    )
     return 0
 
 

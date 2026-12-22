@@ -46,8 +46,12 @@ eval:
 	$(PYTHON) scripts/build_scifact_benchmark.py
 	$(PYTHON) scripts/run_phase5_baseline.py
 
+# Phase 10: repeatable, machine-stamped benchmarks. Real runs only;
+# a size that does not fit the machine is skipped and the report says so.
+# Override: make bench BENCH_ARGS="--sizes 1000 --with-semantic"
+BENCH_ARGS ?= --sizes 1000,10000
 bench:
-	@echo "Benchmark harness arrives in Phase 10 (see docs/PLAN.md)."
+	$(PYTHON) scripts/benchmark.py $(BENCH_ARGS)
 
 # Phase 6 dev setup: `make dev` runs the sample-data backend
 # (scripts/sample_api.py over the fixture corpus, port 8000) and

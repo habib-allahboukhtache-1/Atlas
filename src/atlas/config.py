@@ -48,6 +48,15 @@ class StorageConfig(BaseModel):
     )
 
 
+class RateLimitSettings(BaseModel):
+    """Public-endpoint rate limiting (Phase 10). OFF by default; a public
+    deployment turns it on with its own budget (ADR 028)."""
+
+    enabled: bool = Field(default=False, description="Enable the sliding-window limiter.")
+    requests_per_window: int = Field(default=120, ge=1, description="Requests allowed per window.")
+    window_seconds: float = Field(default=60.0, gt=0, description="Window length in seconds.")
+
+
 class ApiSettings(BaseModel):
     """HTTP API settings (ADR 014, ADR 015, ADR 016)."""
 
@@ -55,6 +64,7 @@ class ApiSettings(BaseModel):
         default_factory=lambda: ["http://localhost:3000"],
         description="Allowed CORS origins; the dev frontend only. Never '*' by default.",
     )
+    rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
     max_query_length: int = Field(default=512, gt=0, description="Hard query length limit.")
     max_page_size: int = Field(default=50, gt=0, description="Hard results-per-page limit.")
     max_result_window: int = Field(

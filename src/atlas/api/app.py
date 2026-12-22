@@ -21,6 +21,7 @@ from atlas.api.errors import register_error_handlers
 from atlas.api.observability import ObservabilityMiddleware
 from atlas.api.routes import router as v1_router
 from atlas.api.schemas import HealthResponse
+from atlas.api.security import RateLimitMiddleware, SecureHeadersMiddleware
 from atlas.api.services import Services
 from atlas.config import load_settings
 from atlas.indexing.index import Index
@@ -118,6 +119,8 @@ def create_app(
     app.state.services = services
     register_error_handlers(app)
     app.add_middleware(ObservabilityMiddleware)
+    app.add_middleware(RateLimitMiddleware, settings=resolved.api.rate_limit)
+    app.add_middleware(SecureHeadersMiddleware)
 
     @app.get(
         f"/api/{API_VERSION}/health",

@@ -27,6 +27,12 @@ Everything consciously deferred, with the reason. The old
 - **Index constellation** (PLAN § 2.4 A) and **pipeline theater** (§ 2.4 G): visual projects of their own; the data exists (Phase 7 embeddings, Phase 1 pipeline) but each deserves its own phase.
 - **Admin "search history" drawer** and similar conveniences.
 
+### Dependencies to watch
+- **pillow** (transitive via pypdf and matplotlib): CVE-2026-137940 has
+  no fixed release yet (13.0.0 is the latest). Waived in CI with the
+  reason in `.github/workflows/ci.yml`; image-handling paths are unseen
+  by ATLAS (text extraction only). Upgrade as soon as a fix ships.
+
 ### Infrastructure
 - **OpenTelemetry tracing**: no hosted backend allowed; a local collector stack is out of scope; stage timings and job statuses already carry the same information (ADR 026).
 - **Prometheus/Grafana containers**: `/metrics` is scrape-compatible; the built-in control room must stand alone (ADR 026).

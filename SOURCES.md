@@ -56,7 +56,7 @@ the download scripts verify checksums before extracting.
 
 - **What**: a small hand-written benchmark (few dozen documents, queries,
   graded qrels) under `benchmarks/fixture/`, committed to the repo.
-- **License**: part of the ATLAS repository (Apache 2.0 project license).
+- **License**: part of the ATLAS repository (MIT project license, LICENSE).
 - **Purpose**: CI quality regression (BM25 NDCG@10 floor) and fast local
   evaluation; SciFact-scale runs stay manual (`make eval`).
 - **Format note**: the corpus is SciFact-*format* JSONL ingested through
